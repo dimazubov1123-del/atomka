@@ -1,4 +1,4 @@
-# GitHub Pages deployment workflow
+# GitHub Pages deployment workflow (fresh deployment)
 name: Deploy static site to GitHub Pages
 
 on:
