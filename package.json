@@ -1,0 +1,19 @@
+{
+  "name": "atomka-1984-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend for the Chernobyl Unit 3 roleplay simulation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "openai": "^5.12.2",
+    "express-rate-limit": "^7.5.0"
+  }
+}
