@@ -176,6 +176,7 @@ app.post("/api/shared/profile",auth,async(req,res)=>{
   res.json({player:r.rows[0]});
 });
 app.get("/api/shared/career",auth,async(req,res)=>{
+  res.set("Cache-Control","no-store");
   const r=await pool.query("SELECT profile->'career' AS career FROM players WHERE id=$1",[req.player.id]);
   res.json({career:r.rows[0]?.career||null});
 });
