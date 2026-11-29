@@ -2,6 +2,9 @@ const express = require("express");
 const OpenAI = require("openai");
 const { Pool } = require("pg");
 const rateLimit = require("express-rate-limit");
+const crypto = require("crypto");
+const { promisify } = require("util");
+const scrypt = promisify(crypto.scrypt);
 
 const app = express();
 app.set("trust proxy", 1);
@@ -46,6 +49,40 @@ const STAFF = [
 async function initDb() {
   if (!pool) return;
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS players (
+      id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+      full_name TEXT NOT NULL, profile JSONB NOT NULL DEFAULT '{}'::jsonb,
+      status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS player_sessions (
+      token_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS player_assignments (
+      id BIGSERIAL PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      unit_id INTEGER NOT NULL CHECK (unit_id BETWEEN 1 AND 3), position TEXT NOT NULL,
+      shift TEXT, department TEXT, status TEXT NOT NULL DEFAULT 'active', assigned_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS player_assignments_player_idx ON player_assignments(player_id, id DESC);
+    CREATE TABLE IF NOT EXISTS exam_assignments (
+      id BIGSERIAL PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      exam_type TEXT NOT NULL CHECK (exam_type IN ('combined','theory','situational')),
+      status TEXT NOT NULL DEFAULT 'assigned', assigned_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS exam_attempts (
+      id BIGSERIAL PRIMARY KEY, assignment_id BIGINT NOT NULL REFERENCES exam_assignments(id) ON DELETE CASCADE,
+      player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      score INTEGER NOT NULL, total INTEGER NOT NULL, passed BOOLEAN NOT NULL,
+      answers JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS shared_world (
+      id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1), game_date TEXT NOT NULL DEFAULT '1984-10-15',
+      game_seconds BIGINT NOT NULL DEFAULT 28800, state JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO shared_world(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
     CREATE TABLE IF NOT EXISTS campaigns (
       id TEXT PRIMARY KEY, player_name TEXT NOT NULL, profile JSONB NOT NULL DEFAULT '{}'::jsonb,
       game_date TEXT, game_seconds BIGINT NOT NULL DEFAULT 28800, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -64,13 +101,114 @@ async function initDb() {
     CREATE INDEX IF NOT EXISTS staff_memory_lookup_idx ON staff_memory(campaign_id, staff_id, id DESC);
   `);
 }
-const jsonFrom = (s) => {
+
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+async function makePassword(password) {
+  const salt=crypto.randomBytes(16).toString("hex");
+  const key=await scrypt(String(password),salt,64);
+  return salt+":"+key.toString("hex");
+}
+async function checkPassword(password,stored) {
+  const [salt,key]=String(stored||"").split(":");
+  if(!salt||!key)return false;
+  const actual=await scrypt(String(password),salt,64);
+  const expected=Buffer.from(key,"hex");
+  return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
+}
+async function auth(req,res,next) {
+  try {
+    const token=String(req.headers.authorization||"").replace(/^Bearer\\s+/i,"");
+    if(!token)return res.status(401).json({error:"Требуется вход в систему."});
+    const r=await pool.query("SELECT p.id,p.login,p.full_name,p.profile,p.status FROM player_sessions s JOIN players p ON p.id=s.player_id WHERE s.token_hash=$1 AND s.expires_at>NOW()",[hashToken(token)]);
+    if(!r.rows[0])return res.status(401).json({error:"Сеанс истёк. Войдите снова."});
+    req.player=r.rows[0]; next();
+  } catch(e){next(e);}
+}
+function adminOnly(req,res,next) {
+  const key=String(req.headers["x-admin-key"]||"");
+  if(!process.env.ADMIN_KEY||key!==process.env.ADMIN_KEY)return res.status(403).json({error:"Доступ только для администрации."});
+  next();
+}
+function dbRequired(req,res,next){if(!pool)return res.status(503).json({error:"Общая база не подключена: задайте DATABASE_URL."});next();}
+app.use("/api/shared",dbRequired);
+app.post("/api/shared/register",async(req,res)=>{
+  try{
+    const login=String(req.body.login||"").trim().toLowerCase();
+    const password=String(req.body.password||"");
+    const fullName=String(req.body.fullName||"").trim();
+    if(!/^[a-z0-9_]{3,24}$/.test(login)||password.length<8||fullName.length<3||fullName.length>120)
+      return res.status(400).json({error:"Укажите логин 3–24 символа (латиница/цифры/_), пароль от 8 символов и ФИО."});
+    const id=crypto.randomUUID();
+    const result=await pool.query("INSERT INTO players(id,login,password_hash,full_name) VALUES($1,$2,$3,$4) RETURNING id,login,full_name,status,profile",[id,login,await makePassword(password),fullName]);
+    res.status(201).json({ok:true,player:result.rows[0],message:"Заявка зарегистрирована. Ожидайте назначения администрацией."});
+  }catch(e){if(e.code==="23505")return res.status(409).json({error:"Такой логин уже занят."});console.error(e);res.status(500).json({error:"Не удалось зарегистрировать игрока."});}
+});
+app.post("/api/shared/login",async(req,res)=>{
+  try{
+    const login=String(req.body.login||"").trim().toLowerCase(),password=String(req.body.password||"");
+    const r=await pool.query("SELECT * FROM players WHERE login=$1",[login]);
+    const p=r.rows[0];if(!p||!(await checkPassword(password,p.password_hash)))return res.status(401).json({error:"Неверный логин или пароль."});
+    const token=crypto.randomBytes(32).toString("hex");
+    await pool.query("INSERT INTO player_sessions(token_hash,player_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')",[hashToken(token),p.id]);
+    res.json({ok:true,token,player:{id:p.id,login:p.login,fullName:p.full_name,status:p.status,profile:p.profile}});
+  }catch(e){console.error(e);res.status(500).json({error:"Не удалось выполнить вход."});}
+});
+app.get("/api/shared/me",auth,async(req,res)=>{
+  const a=await pool.query("SELECT id,unit_id,position,shift,department,status,created_at FROM player_assignments WHERE player_id=$1 ORDER BY id DESC LIMIT 1",[req.player.id]);
+  const exams=await pool.query("SELECT e.id,e.exam_type,e.status,e.created_at, (SELECT json_agg(json_build_object('score',t.score,'total',t.total,'passed',t.passed,'created_at',t.created_at) ORDER BY t.id DESC) FROM exam_attempts t WHERE t.assignment_id=e.id) AS attempts FROM exam_assignments e WHERE e.player_id=$1 ORDER BY e.id DESC",[req.player.id]);
+  res.json({player:req.player,assignment:a.rows[0]||null,exams:exams.rows});
+});
+app.post("/api/shared/profile",auth,async(req,res)=>{
+  const profile=req.body.profile&&typeof req.body.profile==="object"?req.body.profile:{};
+  const r=await pool.query("UPDATE players SET profile=$2,updated_at=NOW() WHERE id=$1 RETURNING id,login,full_name,status,profile",[req.player.id,JSON.stringify(profile)]);
+  res.json({player:r.rows[0]});
+});
+app.get("/api/shared/admin/players",adminOnly,async(_req,res)=>{
+  const r=await pool.query("SELECT p.id,p.login,p.full_name,p.status,p.profile,p.created_at,a.unit_id,a.position,a.shift,a.department FROM players p LEFT JOIN LATERAL (SELECT * FROM player_assignments WHERE player_id=p.id ORDER BY id DESC LIMIT 1) a ON true ORDER BY p.created_at DESC");
+  res.json({players:r.rows});
+});
+app.post("/api/shared/admin/assign",adminOnly,async(req,res)=>{
+  const {playerId,unitId,position,shift=null,department=null}=req.body||{};
+  if(!playerId||![1,2,3].includes(Number(unitId))||!String(position||"").trim())return res.status(400).json({error:"Нужны игрок, энергоблок 1–3 и должность."});
+  const p=await pool.query("SELECT id FROM players WHERE id=$1",[playerId]);if(!p.rows[0])return res.status(404).json({error:"Игрок не найден."});
+  await pool.query("UPDATE players SET status='appointed',updated_at=NOW() WHERE id=$1",[playerId]);
+  const r=await pool.query("INSERT INTO player_assignments(player_id,unit_id,position,shift,department,status,assigned_by) VALUES($1,$2,$3,$4,$5,'active','admin') RETURNING *",[playerId,Number(unitId),String(position).slice(0,120),shift?String(shift).slice(0,40):null,department?String(department).slice(0,120):null]);
+  res.status(201).json({ok:true,assignment:r.rows[0]});
+});
+app.post("/api/shared/admin/exam",adminOnly,async(req,res)=>{
+  const {playerId,examType="combined"}=req.body||{};
+  if(!playerId||!["combined","theory","situational"].includes(examType))return res.status(400).json({error:"Укажите игрока и тип экзамена."});
+  const r=await pool.query("INSERT INTO exam_assignments(player_id,exam_type,assigned_by) VALUES($1,$2,'admin') RETURNING *",[playerId,examType]);
+  res.status(201).json({ok:true,exam:r.rows[0]});
+});
+app.post("/api/shared/exams/:id/attempt",auth,async(req,res)=>{
+  const id=Number(req.params.id),{score,total,answers=[]}=req.body||{};
+  if(!Number.isInteger(id)||!Number.isInteger(score)||!Number.isInteger(total)||total<1||score<0||score>total)return res.status(400).json({error:"Некорректный результат экзамена."});
+  const a=await pool.query("SELECT * FROM exam_assignments WHERE id=$1 AND player_id=$2",[id,req.player.id]);
+  if(!a.rows[0])return res.status(404).json({error:"Назначенный экзамен не найден."});
+  const passed=score/total>=0.7;
+  const r=await pool.query("INSERT INTO exam_attempts(assignment_id,player_id,score,total,passed,answers) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,score,total,passed,created_at",[id,req.player.id,score,total,passed,JSON.stringify(Array.isArray(answers)?answers.slice(0,30):[])]);
+  await pool.query("UPDATE exam_assignments SET status=$2 WHERE id=$1",[id,passed?"passed":"failed"]);
+  res.status(201).json({ok:true,attempt:r.rows[0]});
+});
+app.get("/api/shared/world",async(_req,res)=>{
+  const r=await pool.query("SELECT game_date,game_seconds,state,updated_at FROM shared_world WHERE id=1");
+  res.json({world:r.rows[0]});
+});
+app.post("/api/shared/admin/world",adminOnly,async(req,res)=>{
+  const {gameDate,gameSeconds,state={}}=req.body||{};
+  if(gameDate!==undefined&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(gameDate)))return res.status(400).json({error:"Дата должна быть в формате ГГГГ-ММ-ДД."});
+  if(gameSeconds!==undefined&&(!Number.isInteger(Number(gameSeconds))||Number(gameSeconds)<0))return res.status(400).json({error:"Некорректное игровое время."});
+  const r=await pool.query("UPDATE shared_world SET game_date=COALESCE($1,game_date),game_seconds=COALESCE($2,game_seconds),state=COALESCE($3,state),updated_at=NOW() WHERE id=1 RETURNING *",[gameDate||null,gameSeconds===undefined?null:Number(gameSeconds),state&&typeof state==="object"?JSON.stringify(state):null]);
+  res.json({world:r.rows[0]});
+});
+\nconst jsonFrom = (s) => {
   const clean = String(s || "").replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/, "").trim();
   try { return JSON.parse(clean); } catch { const a=clean.indexOf("{"), b=clean.lastIndexOf("}"); if(a>=0&&b>a) return JSON.parse(clean.slice(a,b+1)); throw new Error("ИИ вернул некорректный формат."); }
 };
 function requireReady(res) {
   if (!pool) { res.status(503).json({ error:"База памяти не подключена. DATABASE_URL не задан." }); return false; }
-  if (!openai) { res.status(503).json({ error:"ИИ ещё не подключён. Добавьте OPENAI_API_KEY в переменные Railway." }); return false; }
+  if (!openai) { res.status(503).json({ error:"ИИ ещё не подключён. Задайте OPENAI_API_KEY в переменных окружения сервера." }); return false; }
   return true;
 }
 async function remember(campaignId, staffId, memory, importance=1) {
