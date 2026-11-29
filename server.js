@@ -175,6 +175,19 @@ app.post("/api/shared/profile",auth,async(req,res)=>{
   const r=await pool.query("UPDATE players SET profile=$2,updated_at=NOW() WHERE id=$1 RETURNING id,login,full_name,status,profile",[req.player.id,JSON.stringify(profile)]);
   res.json({player:r.rows[0]});
 });
+app.get("/api/shared/career",auth,async(req,res)=>{
+  const r=await pool.query("SELECT profile->'career' AS career FROM players WHERE id=$1",[req.player.id]);
+  res.json({career:r.rows[0]?.career||null});
+});
+app.post("/api/shared/career",auth,async(req,res)=>{
+  const career=req.body?.career;
+  if(!career||typeof career!=="object"||!Array.isArray(career.careerRoster)||career.careerRoster.length>200)
+    return res.status(400).json({error:"Некорректное кадровое досье."});
+  const payload=JSON.stringify(career);
+  if(payload.length>250000)return res.status(413).json({error:"Кадровое досье слишком большое."});
+  await pool.query("UPDATE players SET profile=jsonb_set(COALESCE(profile,'{}'::jsonb),'{career}',$2::jsonb,true),updated_at=NOW() WHERE id=$1",[req.player.id,payload]);
+  res.json({ok:true});
+});
 app.get("/api/shared/admin/players",adminOnly,async(_req,res)=>{
   const r=await pool.query("SELECT p.id,p.login,p.full_name,p.status,p.profile,p.created_at,a.unit_id,a.position,a.shift,a.department FROM players p LEFT JOIN LATERAL (SELECT * FROM player_assignments WHERE player_id=p.id ORDER BY id DESC LIMIT 1) a ON true ORDER BY p.created_at DESC");
   res.json({players:r.rows});
