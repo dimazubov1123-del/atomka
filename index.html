@@ -210,7 +210,7 @@ function renderCareer(){
 }
 function changeEmployeeStatus(index,status){const p=careerRoster[index];if(!p)return;if(status==="dismissed"&&!confirm("Уволить сотрудника "+p.name+"?"))return;p.status=status;if(p.npcIndex!=null&&npcProfiles[p.npcIndex])npcProfiles[p.npcIndex][4]=status;careerCalls.push(p.name+": статус изменён — "+status);renderCareer();renderShiftStaff();saveCareerState()}
 function finishShift(){
- if(!running)return;running=false;renderClock();if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);
+ if(!running)return;running=false;renderClock();if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);if(stationEventPoller)clearInterval(stationEventPoller);
  const details=[];careerRoster.filter(p=>p.status==="active").forEach(p=>{const mentions=aiHistory.filter(x=>x.sender===p.name).length;const points=1+Math.floor(Math.random()*3)+(mentions?1:0)+(campaignEvents.length>3?1:0);p.points=(p.points||0)+points;p.shifts=(p.shifts||0)+1;const old=p.level||1;p.level=1+Math.floor(p.points/10);details.push({name:p.name,points,note:p.level>old?"повышен уровень подготовки":mentions?"участвовал в докладах":"получил опыт за работу в смене"})});
  shiftCount++;lastShiftReport={number:shiftCount,points:details.reduce((a,b)=>a+b.points,0),duration:formatDuration(shiftElapsed),events:campaignEvents.length,details};
  addEvent("Смена завершена. Итоги переданы в карьерное досье.");saveCareerState();$("game").classList.add("hidden");$("careerScreen").classList.remove("hidden");renderCareer();window.scrollTo(0,0);
@@ -219,7 +219,7 @@ function startNextShift(){
  if(!careerRoster.some(p=>p.status==="active")){alert("Сначала изучите личные дела кандидатов и зачислите сотрудников в состав оперативной смены.");return}
  const isFirst=firstShiftPending;firstShiftPending=false;
  if(!isFirst){const previous=seconds,hour=[0,8,16][Math.floor(Math.random()*3)];let next=Math.floor(previous/86400)*86400+hour*3600;if(next<=previous)next+=86400;seconds=next;shiftElapsed=0;shiftStartSeconds=seconds;reactor.nextEventAt=seconds+10800+Math.random()*10800;}
- $("careerScreen").classList.add("hidden");$("game").classList.remove("hidden");$("feed").replaceChildren();$("chatLog").replaceChildren();running=true;setSpeed(1);renderClock();renderShiftStaff();addEvent((isFirst?"Начало кампании. ":"")+"Заступление на смену №"+(shiftCount+1)+". Время начала: "+gameStamp()+".");if(nextShiftPlan)addEvent("План смены: "+nextShiftPlan);initializeAI();if(timer)clearInterval(timer);timer=setInterval(tick,1000);saveCareerState();window.scrollTo(0,0);
+ $("careerScreen").classList.add("hidden");$("game").classList.remove("hidden");$("feed").replaceChildren();$("chatLog").replaceChildren();running=true;startStationEventSync();setSpeed(1);renderClock();renderShiftStaff();addEvent((isFirst?"Начало кампании. ":"")+"Заступление на смену №"+(shiftCount+1)+". Время начала: "+gameStamp()+".");if(nextShiftPlan)addEvent("План смены: "+nextShiftPlan);initializeAI();if(timer)clearInterval(timer);timer=setInterval(tick,1000);saveCareerState();window.scrollTo(0,0);
 }
 function addCareerLog(line){careerCalls.push(line);if(careerCalls.length>40)careerCalls=careerCalls.slice(-40);renderCareer()}
 function callManagement(which){const dy=which==="dyatlov";openCareerTalk("phone",dy?"dyatlov":"fomin",dy?"Анатолий Степанович Дятлов":"Николай Михайлович Фомин",dy?"заместитель главного инженера ЧАЭС по эксплуатации второй очереди (ЗГИ по эксплуатации II очереди)":"главный инженер Чернобыльской АЭС");}
@@ -380,7 +380,7 @@ function showStationIncident(ev,remote=true){
  $("stationIncidentTitle").textContent=(remote?"ОБЩЕСТАНЦИОННАЯ ТРЕВОГА":"АВАРИЙНОЕ СОБЫТИЕ")+" · ЭНЕРГОБЛОК №"+source;
  $("stationIncidentText").textContent=String(ev.title||"Происшествие")+" — "+String(ev.description||"Сведения уточняются.");banner.classList.add("visible");document.body.classList.add("station-shock");
  if(stationAlertTimer)clearTimeout(stationAlertTimer);stationAlertTimer=setTimeout(()=>{banner.classList.remove("visible");document.body.classList.remove("station-shock")},9000);
- if(remote){addEvent("МЕЖБЛОЧНАЯ ТРЕВОГА · Энергоблок №"+source+". "+ev.title+". "+ev.description);chatMessage("СИСТЕМА","Экстренное сообщение с энергоблока №"+source+". Сотрудники уточняют сведения, переговариваются и готовят доклады начальнику смены.",false);stationStaffReact(ev).catch(e=>console.warn("station staff reaction",e))}
+ if(remote){reactor.lights="EMERGENCY";reactor.alarm="warning";reactor.eventNote="Межблочное оповещение: происшествие на энергоблоке №"+source+". Освещение БЩУ кратковременно мигает.";updateReactorUI();if(alarmEnabled)playAlarm("warning");setTimeout(()=>{if(reactor.lights==="EMERGENCY"){reactor.lights="NORMAL";reactor.eventNote="Межблочное происшествие на блоке №"+source+" принято к сведению.";updateReactorUI()}},9000);addEvent("МЕЖБЛОЧНАЯ ТРЕВОГА · Энергоблок №"+source+". "+ev.title+". "+ev.description);chatMessage("СИСТЕМА","Экстренное сообщение с энергоблока №"+source+". Освещение БЩУ кратковременно мигает; сотрудники уточняют сведения, переговариваются и готовят доклады начальнику смены.",false);stationStaffReact(ev).catch(e=>console.warn("station staff reaction",e))}
 }
 async function stationStaffReact(ev){
  if(stationAIbusy||!getAI()?.key)return;stationAIbusy=true;
