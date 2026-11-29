@@ -606,7 +606,7 @@ $("pause").addEventListener("click",()=>{running=!running;renderClock();addEvent
 document.querySelectorAll(".speed").forEach(button=>button.addEventListener("click",()=>setSpeed(Number(button.dataset.speed))));
 $("back").addEventListener("click",()=>{saveCampaign();running=false;if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);$("game").classList.add("hidden");$("start").classList.remove("hidden");window.scrollTo(0,0)});
 
-</script></body></htmlasync async function loadAccountCareer(){
+async function loadAccountCareer(){
  shiftCount=0;shiftElapsed=0;shiftStartSeconds=seconds;lastShiftReport=null;nextShiftPlan="Первичная смена. Ожидается постановка задач руководством станции.";careerCalls=[];careerTalks={};
  const token=localStorage.getItem("atomkaAuthToken");
  if(token){
@@ -635,4 +635,4 @@ $("back").addEventListener("click",()=>{saveCampaign();running=false;if(timer)cl
  }
  saveCareerState();
 }
->
+</script></body></html
