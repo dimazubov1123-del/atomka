@@ -1,4 +1,4 @@
-# GitHub Pages deployment workflow (fresh deployment)
+# GitHub Pages deployment workflow (fresh deployment; avoid rerunning artifact upload after partial deploy failure)
 name: Deploy static site to GitHub Pages
 
 on:
