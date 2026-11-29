@@ -45,6 +45,18 @@ const STAFF = [
   { id:"fomin", name:"Андрей Борисович Фомин", role:"Дозиметрист", voice:"Внимательный, наблюдательный, аккуратный в словах. Отделяет подтверждённые данные от предположений." },
   { id:"lebedev", name:"Виктор Алексеевич Лебедев", role:"Представитель химического цеха", voice:"Вежливый, дипломатичный, любит порядок в документах и межцеховом взаимодействии." }
 ];
+// Внешние телефонные посты — отдельные ИИ-собеседники, не сотрудники БЩУ.
+const REMOTE_POSTS = {
+ room_reactor:{id:"room_reactor",name:"Дежурный пост реакторного отделения",role:"местный пост реакторного отделения",voice:"Сдержанный дежурный, докладывает только известное посту."},
+ room_turbine:{id:"room_turbine",name:"Дежурный машинист машинного отделения",role:"пост ТГ-5 / ТГ-6",voice:"Практичный машинист, говорит просто и по делу."},
+ room_electrical:{id:"room_electrical",name:"Дежурный электромонтёр электроцеха",role:"электроцех",voice:"Опытный, немногословный, осторожный."},
+ room_diesel:{id:"room_diesel",name:"Дежурный персонал ДГ",role:"резервные дизель-генераторы",voice:"Деловой дежурный, сначала представляется, затем принимает сообщение."},
+ room_ctai:{id:"room_ctai",name:"Дежурный ЦТАИ",role:"цех тепловой автоматики и измерений",voice:"Внимательный специалист, уточняет характер обращения."},
+ room_chem:{id:"room_chem",name:"Дежурный представитель химического цеха",role:"химический цех",voice:"Спокойный и вежливый."},
+ room_dosimetry:{id:"room_dosimetry",name:"Дежурный дозиметрист",role:"дозиметрическая служба",voice:"Собранный, педантичный, не делает выводов без данных."},
+ room_dispatch:{id:"room_dispatch",name:"Сергей Павлович Климов",role:"дежурный диспетчер энергосистемы",voice:"Официальный, сдержанный; уточняет станцию, энергоблок, фамилию и суть обращения."},
+ room_fire:{id:"room_fire",name:"Анатолий Иванович Чернов",role:"начальник караула ВПЧ-2",voice:"Опытный начальник караула. Обычно быстро снимает трубку, представляется, уточняет адрес объекта и характер происшествия. Не выдумывает выезд или прибытие техники."}
+};
 
 async function initDb() {
   if (!pool) return;
@@ -369,14 +381,14 @@ app.post("/api/chat", async (req,res) => {
     if(!campaign) return res.status(404).json({error:"Кампания не найдена. Сначала начните смену."});
     const message=String(text||"").trim().slice(0,500);
     if(!message) return res.status(400).json({error:"Пустое сообщение."});
-    const recipients=targetId==="all"?STAFF:STAFF.filter(s=>s.id===targetId);
+    const recipients=targetId==="all"?STAFF:(STAFF.filter(s=>s.id===targetId).length?STAFF.filter(s=>s.id===targetId):(REMOTE_POSTS[targetId]?[REMOTE_POSTS[targetId]]:[]));
     if(!recipients.length) return res.status(400).json({error:"Неизвестный адресат."});
     const isOrder=/приказыва|поручаю|прошу|необходимо|сделайте|проверьте|подготовьте|доложите|обеспечьте|организуйте|займитесь/i.test(message);
     await saveMessage(campaignId,"player",campaign.player_name,targetId,message,isOrder?"order":"chat",gameSeconds);
     const histories=await getRecentMessages(campaignId,16);
     const profiles=recipients.map(s=>({id:s.id,name:s.name,role:s.role,personality:s.voice,memory:[]}));
     for(const p of profiles) p.memory=await getMemory(campaignId,p.id);
-    const instructions=`Ты — сценарист реалистичной ролевой симуляции ЧАЭС, октябрь 1984 года. Персонал — вымышленные персонажи. Не выдавай опасные реальные инструкции, значения параметров, последовательности запуска/остановки или обхода защит РБМК. Если игрок просит техническую операцию, отвечай только безопасным общим организационным уровнем и предлагай свериться с действующей инструкцией/старшим специалистом. Не выдумывай фактические показания приборов, неисправности и результаты проверок. Персонажи отвечают естественно, на русском, без современных словечек и без чрезмерного пафоса. Сохраняй индивидуальный голос. Не утверждай, что действие выполнено, если оно только принято к исполнению. Верни строго JSON: {"replies":[{"staffId":"id","text":"ответ до 350 символов","memory":"важное, что персонаж должен помнить, либо пустая строка","kind":"reply|question|report"}]}. Игрок: ${campaign.player_name}. Профиль игрока: ${JSON.stringify(campaign.profile)}. Адресаты и характеры: ${JSON.stringify(profiles)}. Последняя переписка: ${JSON.stringify(histories)}. Сообщение игрока: ${message}. Для общего сообщения дай отдельную естественную реакцию каждому сотруднику; не копируй один ответ восемь раз.`;
+    const instructions=`Ты — сценарист реалистичной ролевой симуляции ЧАЭС, октябрь 1984 года. Персонал — вымышленные персонажи. Не выдавай опасные реальные инструкции, значения параметров, последовательности запуска/остановки или обхода защит РБМК. Если игрок просит техническую операцию, отвечай только безопасным общим организационным уровнем и предлагай свериться с действующей инструкцией/старшим специалистом. Не выдумывай фактические показания приборов, неисправности и результаты проверок. Персонажи отвечают естественно, на русском, без современных словечек и без чрезмерного пафоса. Сохраняй индивидуальный голос. Не утверждай, что действие выполнено, если оно только принято к исполнению. Верни строго JSON: {"replies":[{"staffId":"id","text":"ответ до 350 символов","memory":"важное, что персонаж должен помнить, либо пустая строка","kind":"reply|question|report"}]}. Игрок: ${campaign.player_name}. Профиль игрока: ${JSON.stringify(campaign.profile)}. Адресаты и характеры: ${JSON.stringify(profiles)}. Последняя переписка: ${JSON.stringify(histories)}. Сообщение игрока: ${message}. Если адресат — внешний телефонный пост, это входящий звонок: обычно сними трубку и ответь первой естественной фразой с представлением подразделения/дежурного. Не оставляй вызов без ответа без конкретной причины в сценарии; не придумывай выезд пожарных, прибытие расчёта или выполненные действия. Для общего сообщения дай отдельную естественную реакцию каждому сотруднику; не копируй один ответ восемь раз.`;
     const generated=await modelJson(instructions,"Сформируй ответы персонажей на последнее сообщение начальника смены.");
     const replies=[];
     for(const item of (generated.replies||[])) {
@@ -386,6 +398,12 @@ app.post("/api/chat", async (req,res) => {
       await saveMessage(campaignId,staffer.id,staffer.name,"player",body,item.kind||"reply",gameSeconds);
       if(item.memory) await remember(campaignId,staffer.id,item.memory,isOrder?3:1);
       replies.push({staffId:staffer.id,name:staffer.name,text:body,kind:item.kind||"reply"});
+    }
+    if(!replies.length && REMOTE_POSTS[targetId]){
+      const post=REMOTE_POSTS[targetId];
+      const fallback=targetId==="room_fire"?"ВПЧ-2, дежурный караул, Чернов слушает. Что у вас произошло? Назовите место и характер вызова.":targetId==="room_dispatch"?"Диспетчер энергосистемы, Климов. Слушаю вас. Представьтесь и назовите энергоблок.":"Дежурный пост, слушаю. Кто звонит и по какому вопросу?";
+      await saveMessage(campaignId,post.id,post.name,"player",fallback,"reply",gameSeconds);
+      replies.push({staffId:post.id,name:post.name,text:fallback,kind:"reply"});
     }
     res.json({ok:true,replies});
   } catch(e) { console.error("chat",e);res.status(500).json({error:"Не удалось получить ответ ИИ. Попробуйте ещё раз."}); }
