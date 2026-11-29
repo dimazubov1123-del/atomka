@@ -581,12 +581,12 @@ async function placeCall(){const target=$("phoneDestination").value;const destin
 loadAIForm();renderSaveSlots();updateReactorUI();authRefresh().catch(e=>authSetMessage(e.message,true));
 $("powerSlider").addEventListener("input",e=>$("powerInput").value=e.target.value);$("powerInput").addEventListener("input",e=>$("powerSlider").value=e.target.value);
 $("applyPower").addEventListener("click",()=>setPowerTarget($("powerInput").value));$("powerUp").addEventListener("click",()=>setPowerTarget(Math.min(1000,reactor.target+10)));$("powerDown").addEventListener("click",()=>setPowerTarget(Math.max(0,reactor.target-10)));
-$("azsSwitch").addEventListener("click",()=>switchAZS("РУЧНОЕ ДЕЙСТВИЕ"));$("ackAlarm").addEventListener("click",acknowledgeAlarm);
+$("ackAlarm").addEventListener("click",acknowledgeAlarm);
 $("humToggle").addEventListener("click",toggleHum);$("humToggleAlt").addEventListener("click",toggleHum);$("alarmToggle").addEventListener("click",toggleAlarm);$("alarmTest").addEventListener("click",()=>{playAlarm("warning");addEvent("Выполнена проверка звукового сигнала.")});$("saveGameBtn").addEventListener("click",saveCampaign);
 renderSaveSlots();updateReactorUI();
 $("powerSlider").addEventListener("input",e=>$("powerInput").value=e.target.value);$("powerInput").addEventListener("input",e=>$("powerSlider").value=e.target.value);
 $("applyPower").addEventListener("click",()=>setPowerTarget($("powerInput").value));$("powerUp").addEventListener("click",()=>setPowerTarget(Math.min(1000,reactor.target+10)));$("powerDown").addEventListener("click",()=>setPowerTarget(Math.max(0,reactor.target-10)));
-$("azsSwitch").addEventListener("click",()=>switchAZS("РУЧНОЕ ДЕЙСТВИЕ"));$("ackAlarm").addEventListener("click",acknowledgeAlarm);
+$("ackAlarm").addEventListener("click",acknowledgeAlarm);
 $("humToggle").addEventListener("click",toggleHum);$("humToggleAlt").addEventListener("click",toggleHum);$("alarmToggle").addEventListener("click",toggleAlarm);$("alarmTest").addEventListener("click",()=>{playAlarm("warning");addEvent("Выполнена проверка звукового сигнала.")});$("saveGameBtn").addEventListener("click",saveCampaign);
 
 $("saveAiSettings").addEventListener("click",()=>{if(saveAIForm())$("aiSetupStatus").textContent="Настройки сохранены. Модель: "+(aiSettings.model||"автоматическая");});
