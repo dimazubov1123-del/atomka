@@ -110,10 +110,10 @@ function startGame(){
 
 function renderShiftStaff(){const box=$("staffList");if(!box)return;box.replaceChildren();careerRoster.filter(p=>p.status==="active").forEach(p=>{const row=document.createElement("div");row.className="person";const left=document.createElement("div"),name=document.createElement("strong"),role=document.createElement("small");name.textContent=p.name;role.textContent=p.role;left.append(name,role);const tag=document.createElement("span");tag.className="tag";tag.textContent="УРОВЕНЬ "+(p.level||1);row.append(left,tag);box.append(row)})}
 function formatDuration(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h+" ч "+m+" мин"}
-function saveCareerState(){if(!campaignId)return;localStorage.setItem("atomkaCareer_"+campaignId,JSON.stringify({careerRoster,shiftCount,shiftElapsed,shiftStartSeconds,lastShiftReport,nextShiftPlan,careerCalls}))}
+function saveCareerState(){if(!campaignId)return;const data={careerRoster,shiftCount,shiftElapsed,shiftStartSeconds,lastShiftReport,nextShiftPlan,careerCalls};localStorage.setItem("atomkaCareer_"+campaignId,JSON.stringify(data));localStorage.setItem("atomkaAutosave",JSON.stringify({profile,baseDate,seconds,speed,reactor,campaignId,aiHistory,campaignEvents,...data,savedAt:new Date().toISOString()}))}
 function restoreHiredStaff(){careerRoster.filter(p=>p.npcIndex>=15).forEach(p=>{while(npcProfiles.length<=p.npcIndex)npcProfiles.push(["Сотрудник резерва","специалист","новый сотрудник"]);npcProfiles[p.npcIndex]=[p.name,p.role,"новый сотрудник, исполнительный, стремится освоиться в коллективе","BSHU",p.status];if(!$("recipient").querySelector('option[value="'+p.npcIndex+'"]')){const o=document.createElement("option");o.value=String(p.npcIndex);o.textContent=p.name+" — "+p.role;$("recipient").append(o)}if(!$("callStaff").querySelector('option[value="'+p.npcIndex+'"]')){const c=document.createElement("option");c.value=String(p.npcIndex);c.textContent=p.name+" — "+p.role;$("callStaff").append(c)}})}
 function renderCareer(){
- $("careerDate").textContent=campaignTimeDate()+" · смен начато: "+shiftCount;
+ $("careerDate").textContent=campaignTimeDate()+" · смен завершено: "+shiftCount;
  $("nextShiftPlan").textContent=nextShiftPlan||"Ожидает согласования.";
  const summary=lastShiftReport;$("shiftSummary").textContent=summary?"Смена №"+summary.number+" · "+summary.points+" баллов развития · "+summary.duration+" · событий: "+summary.events:"Смена ещё не завершена.";
  const report=$("shiftReport");report.replaceChildren();if(summary)summary.details.forEach(d=>{const p=document.createElement("p");p.textContent=d.name+": +"+d.points+" балла · "+d.note;report.append(p)});
@@ -125,7 +125,7 @@ function renderCareer(){
  row.append(info,actions);roster.append(row)});
  const log=$("managementLog");log.replaceChildren();careerCalls.slice(-8).forEach(c=>{const p=document.createElement("p");p.textContent=c;log.append(p)});
 }
-function changeEmployeeStatus(index,status){const p=careerRoster[index];if(!p)return;if(status==="dismissed"&&!confirm("Уволить сотрудника "+p.name+"?"))return;p.status=status;if(p.npcIndex!=null&&npcProfiles[p.npcIndex])npcProfiles[p.npcIndex][4]=status;renderCareer();renderShiftStaff();saveCareerState();careerCalls.push(p.name+": статус изменён — "+status)}
+function changeEmployeeStatus(index,status){const p=careerRoster[index];if(!p)return;if(status==="dismissed"&&!confirm("Уволить сотрудника "+p.name+"?"))return;p.status=status;if(p.npcIndex!=null&&npcProfiles[p.npcIndex])npcProfiles[p.npcIndex][4]=status;careerCalls.push(p.name+": статус изменён — "+status);renderCareer();renderShiftStaff();saveCareerState()}
 function finishShift(){
  if(!running)return;running=false;renderClock();if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);
  const details=[];careerRoster.filter(p=>p.status==="active").forEach(p=>{const mentions=aiHistory.filter(x=>x.sender===p.name).length;const points=1+Math.floor(Math.random()*3)+(mentions?1:0)+(campaignEvents.length>3?1:0);p.points=(p.points||0)+points;p.shifts=(p.shifts||0)+1;const old=p.level||1;p.level=1+Math.floor(p.points/10);details.push({name:p.name,points,note:p.level>old?"повышен уровень подготовки":mentions?"участвовал в докладах":"получил опыт за работу в смене"})});
