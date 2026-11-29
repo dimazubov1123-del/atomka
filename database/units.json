@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "units": [
+    { "id": 1, "name": "Энергоблок №1", "status": "active" },
+    { "id": 2, "name": "Энергоблок №2", "status": "active" },
+    { "id": 3, "name": "Энергоблок №3", "status": "active" }
+  ]
+}
