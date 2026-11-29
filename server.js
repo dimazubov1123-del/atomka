@@ -95,6 +95,18 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS station_events_created_idx ON station_events(id);
+    CREATE TABLE IF NOT EXISTS player_communications (
+      id BIGSERIAL PRIMARY KEY,
+      sender_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      recipient_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('message','call')),
+      body TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','pending','accepted','rejected','closed')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS player_communications_pair_idx ON player_communications(sender_id,recipient_id,id DESC);
+    CREATE INDEX IF NOT EXISTS player_communications_inbox_idx ON player_communications(recipient_id,id DESC);
     CREATE TABLE IF NOT EXISTS campaigns (
       id TEXT PRIMARY KEY, player_name TEXT NOT NULL, profile JSONB NOT NULL DEFAULT '{}'::jsonb,
       game_date TEXT, game_seconds BIGINT NOT NULL DEFAULT 28800, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -174,6 +186,57 @@ app.post("/api/shared/profile",auth,async(req,res)=>{
   const profile=req.body.profile&&typeof req.body.profile==="object"?req.body.profile:{};
   const r=await pool.query("UPDATE players SET profile=$2,updated_at=NOW() WHERE id=$1 RETURNING id,login,full_name,status,profile",[req.player.id,JSON.stringify(profile)]);
   res.json({player:r.rows[0]});
+});
+
+app.get("/api/shared/communications",auth,async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const contacts=await pool.query(`
+    SELECT p.id,p.login,p.full_name,a.unit_id,a.position,a.department
+    FROM players p JOIN LATERAL (
+      SELECT unit_id,position,department FROM player_assignments
+      WHERE player_id=p.id AND status='active' ORDER BY id DESC LIMIT 1
+    ) a ON true
+    WHERE p.id<>$1 AND p.status='appointed'
+    ORDER BY a.unit_id,p.full_name
+  `,[req.player.id]);
+  const messages=await pool.query(`
+    SELECT c.id,c.sender_id,c.recipient_id,c.kind,c.body,c.status,c.created_at,
+      s.full_name AS sender_name,r.full_name AS recipient_name
+    FROM player_communications c
+    JOIN players s ON s.id=c.sender_id JOIN players r ON r.id=c.recipient_id
+    WHERE c.sender_id=$1 OR c.recipient_id=$1
+    ORDER BY c.id DESC LIMIT 100
+  `,[req.player.id]);
+  res.json({contacts:contacts.rows,messages:messages.rows.reverse(),me:{id:req.player.id,full_name:req.player.full_name}});
+});
+app.post("/api/shared/communications",auth,async(req,res)=>{
+  const recipientId=String(req.body?.recipientId||"");
+  const kind=req.body?.kind==="call"?"call":"message";
+  const body=String(req.body?.body||"").trim().slice(0,1200);
+  if(!recipientId||recipientId===req.player.id)return res.status(400).json({error:"Выберите другого сотрудника."});
+  if(kind==="message"&&!body)return res.status(400).json({error:"Введите текст сообщения."});
+  const target=await pool.query(`
+    SELECT p.id FROM players p JOIN LATERAL (
+      SELECT status FROM player_assignments WHERE player_id=p.id ORDER BY id DESC LIMIT 1
+    ) a ON true WHERE p.id=$1 AND p.status='appointed' AND a.status='active'
+  `,[recipientId]);
+  if(!target.rows[0])return res.status(404).json({error:"Игрок не найден или не назначен на должность."});
+  const r=await pool.query(`
+    INSERT INTO player_communications(sender_id,recipient_id,kind,body,status)
+    VALUES($1,$2,$3,$4,$5) RETURNING id,sender_id,recipient_id,kind,body,status,created_at
+  `,[req.player.id,recipientId,kind,body,kind==="call"?"pending":"sent"]);
+  res.status(201).json({communication:r.rows[0]});
+});
+app.post("/api/shared/communications/:id/respond",auth,async(req,res)=>{
+  const action=String(req.body?.action||"");
+  if(!["accepted","rejected","closed"].includes(action))return res.status(400).json({error:"Неизвестное действие."});
+  const r=await pool.query(`
+    UPDATE player_communications SET status=$2,updated_at=NOW()
+    WHERE id=$1 AND recipient_id=$3 AND kind='call' AND status='pending'
+    RETURNING id,status
+  `,[req.params.id,action,req.player.id]);
+  if(!r.rows[0])return res.status(404).json({error:"Вызов уже обработан или не найден."});
+  res.json({communication:r.rows[0]});
 });
 app.get("/api/shared/career",auth,async(req,res)=>{
   res.set("Cache-Control","no-store");
