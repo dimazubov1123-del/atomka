@@ -140,8 +140,8 @@ function applyAIDirectedEvent(id){
   EQUIPMENT:{name:"Неполадка вспомогательного оборудования",hazard:"EQUIPMENT",grid:"NORMAL",lights:"NORMAL",duration:240,note:"Зафиксирована условная неисправность вспомогательного оборудования. Причина и реальные технические параметры не задаются."},
   FIRE:{name:"Сообщение о задымлении",hazard:"FIRE",grid:"NORMAL",lights:"NORMAL",duration:300,note:"Поступил условный сигнал о возможном задымлении в одном из помещений. Наличие пожара и его масштаб пока не подтверждены."}
  };
- if(id==="AZ3"){if(reactor.power<=0.1||reactor.az5)return false;triggerAZ3();reactor.eventNote="ИИ-сценарий: автоматически зарегистрировано срабатывание условной защиты АЗ-3.";return true}
- if(id==="AZ5"){if(reactor.power<=0.1||reactor.az5)return false;triggerAZ5();reactor.eventNote="ИИ-сценарий: автоматически зарегистрирован аварийный останов по условной защите АЗ-5.";return true}
+ if(id==="AZ3"){if(reactor.power<=0.1||reactor.az5||Math.random()>.08)return false;triggerAZ3();reactor.eventNote="ИИ-сценарий: автоматически зарегистрировано срабатывание условной защиты АЗ-3.";return true}
+ if(id==="AZ5"){if(reactor.power<=0.1||reactor.az5||Math.random()>.01)return false;triggerAZ5();reactor.eventNote="ИИ-сценарий: автоматически зарегистрирован аварийный останов по условной защите АЗ-5.";return true}
  const e=generic[id];if(!e||reactor.hazard!=="NONE"||reactor.az5)return false;
  reactor.grid=e.grid;reactor.lights=e.lights;reactor.hazard=e.hazard;reactor.eventNote=e.note;reactor.eventUntil=seconds+e.duration;
  if(id==="FIRE")reactor.fireCallPending=true;
