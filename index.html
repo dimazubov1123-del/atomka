@@ -635,4 +635,80 @@ async function loadAccountCareer(){
  }
  saveCareerState();
 }
-</script></body></html
+</script>
+<section id="playerComms" class="player-comms" hidden aria-label="Связь между игроками">
+ <div class="player-comms-head"><div><strong>СЛУЖЕБНАЯ СВЯЗЬ</strong><small id="playerCommsStatus">Подключение к общей станции…</small></div><button type="button" id="playerCommsClose" aria-label="Закрыть">×</button></div>
+ <div class="player-comms-tools"><select id="playerCommsRecipient" aria-label="Выбрать сотрудника"><option value="">Загрузка списка игроков…</option></select><div class="player-comms-actions"><button type="button" id="playerCommsCall">☎ ПОЗВОНИТЬ</button><button type="button" id="playerCommsRefresh">ОБНОВИТЬ</button></div></div>
+ <div id="playerCommsIncoming" class="player-comms-incoming" hidden></div><div id="playerCommsLog" class="player-comms-log" aria-live="polite"></div>
+ <form id="playerCommsForm" class="player-comms-compose"><textarea id="playerCommsText" maxlength="1200" placeholder="Сообщение другому игроку…"></textarea><button type="submit">ОТПРАВИТЬ</button></form>
+ <small class="player-comms-foot">Связь доступна до заступления и во время смены. Вызовы и сообщения сохраняются в общей базе.</small>
+</section>
+<button type="button" id="playerCommsOpen" class="player-comms-open" hidden>☎ СВЯЗЬ С ИГРОКАМИ <span id="playerCommsUnread"></span></button>
+<style>
+.player-comms-open{position:fixed;right:18px;bottom:18px;z-index:9000;background:#263b32;color:#e5e8dc;border:1px solid #a68e58;border-radius:6px;padding:12px 15px;font-weight:700;box-shadow:0 5px 24px #0008}
+.player-comms{position:fixed;right:18px;bottom:70px;z-index:9001;width:min(410px,calc(100vw - 24px));max-height:min(620px,calc(100vh - 100px));display:flex;flex-direction:column;gap:10px;padding:14px;background:#111b15;color:#e5e8dc;border:1px solid #a68e58;border-radius:8px;box-shadow:0 12px 40px #000b}
+.player-comms[hidden],.player-comms-open[hidden]{display:none}
+.player-comms-head{display:flex;justify-content:space-between;align-items:center;color:#e0cc96}.player-comms-head small{display:block;color:#9eb39a;font-size:10px;margin-top:4px}.player-comms-head button{background:transparent;color:#e5e8dc;border:0;font-size:24px}
+.player-comms-tools{display:grid;gap:7px}.player-comms select,.player-comms textarea{width:100%;background:#0b130f;color:#e5e8dc;border:1px solid #50624f;border-radius:4px;padding:9px}
+.player-comms-actions{display:flex;gap:7px}.player-comms-actions button,.player-comms-compose button{background:#344b3b;color:#e5e8dc;border:1px solid #8eaa8b;border-radius:4px;padding:9px;font-weight:700}
+.player-comms-log{overflow:auto;min-height:110px;max-height:250px;background:#0b130f;border:1px solid #35483a;border-radius:4px;padding:8px;font-size:12px}
+.player-comms-item{padding:7px;margin:5px 0;background:#19251d;border-left:2px solid #849b79;white-space:pre-wrap;overflow-wrap:anywhere}.player-comms-item.mine{border-left-color:#c5a96c}.player-comms-item small{display:block;color:#aab69f;margin-bottom:3px}
+.player-comms-incoming{padding:9px;background:#342b1e;border:1px solid #a68e58;border-radius:4px;font-size:12px}.player-comms-incoming button{margin:7px 5px 0 0;padding:7px 10px}
+.player-comms-compose{display:grid;grid-template-columns:1fr auto;gap:7px}.player-comms-compose textarea{min-height:55px;resize:vertical}.player-comms-foot{color:#9eaa9b;font-size:10px;line-height:1.4}
+@media(max-width:600px){.player-comms-open{right:10px;bottom:10px}.player-comms{right:8px;bottom:58px}}
+</style>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id),panel=$("playerComms"),open=$("playerCommsOpen"),log=$("playerCommsLog"),incoming=$("playerCommsIncoming"),recipient=$("playerCommsRecipient");
+ if(!panel||!open)return;
+ let contacts=[],messages=[],me=null,pollBusy=false;
+ const token=()=>localStorage.getItem("atomkaAuthToken")||"";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const api=async(path,options={})=>{
+  const t=token();if(!t)throw Error("Сначала войдите в аккаунт.");
+  const base=String(window.ATOMKA_API_URL||"").replace(/\/+$/,"");
+  const r=await fetch(base+path,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+t,"Content-Type":"application/json"}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Ошибка служебной связи.");return d;
+ };
+ const status=t=>{$("playerCommsStatus").textContent=t};
+ const selected=()=>contacts.find(c=>c.id===recipient.value);
+ const draw=()=>{
+  const unread=messages.filter(m=>m.recipient_id===me?.id&&m.kind==="call"&&m.status==="pending");
+  $("playerCommsUnread").textContent=unread.length?String(unread.length):"";
+  const old=recipient.value;
+  recipient.innerHTML='<option value="">Выберите игрока…</option>'+contacts.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.full_name||c.login)+' — '+Number(c.unit_id)+' блок · '+esc(c.position||"должность")+'</option>').join("");
+  if(contacts.some(c=>c.id===old))recipient.value=old;
+  log.innerHTML=messages.map(m=>'<div class="player-comms-item '+(m.sender_id===me?.id?"mine":"")+'"><small>'+esc(m.sender_id===me?.id?"Вы":m.sender_name)+' · '+(m.kind==="call"?"☎ ЗВОНОК · "+esc(m.status):"СООБЩЕНИЕ")+' · '+new Date(m.created_at).toLocaleString()+'</small>'+esc(m.body)+'</div>').join("")||"Пока нет сообщений и звонков.";
+  log.scrollTop=log.scrollHeight;
+  const call=unread[0];
+  if(call){incoming.hidden=false;incoming.innerHTML='<strong>ВХОДЯЩИЙ ЗВОНОК</strong><br>'+esc(call.sender_name)+' вызывает вас по служебной линии.<br><button type="button" data-call-action="accepted" data-call-id="'+call.id+'">ПРИНЯТЬ</button><button type="button" data-call-action="rejected" data-call-id="'+call.id+'">ОТКЛОНИТЬ</button>'}
+  else{incoming.hidden=true;incoming.textContent=""}
+ };
+ async function refresh(){
+  if(pollBusy||!token())return;pollBusy=true;
+  try{const d=await api("/api/shared/communications");contacts=d.contacts||[];messages=d.messages||[];me=d.me||null;draw();status("На связи · "+contacts.length+" назначенных игроков")}
+  catch(e){status(e.message)}finally{pollBusy=false}
+ }
+ open.addEventListener("click",()=>{panel.hidden=!panel.hidden;if(!panel.hidden)refresh()});
+ $("playerCommsClose").addEventListener("click",()=>panel.hidden=true);
+ $("playerCommsRefresh").addEventListener("click",refresh);
+ $("playerCommsCall").addEventListener("click",async()=>{
+  const c=selected();if(!c){status("Сначала выберите собеседника.");return}
+  try{await api("/api/shared/communications",{method:"POST",body:JSON.stringify({recipientId:c.id,kind:"call",body:"Входящий служебный вызов"})});status("Вызов отправлен. Ожидаем ответа…");await refresh()}catch(e){status(e.message)}
+ });
+ $("playerCommsForm").addEventListener("submit",async e=>{
+  e.preventDefault();const c=selected(),field=$("playerCommsText"),body=field.value.trim();
+  if(!c||!body){status("Выберите собеседника и введите сообщение.");return}
+  try{await api("/api/shared/communications",{method:"POST",body:JSON.stringify({recipientId:c.id,kind:"message",body})});field.value="";await refresh();status("Сообщение отправлено.")}catch(err){status(err.message)}
+ });
+ incoming.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-call-action]");if(!b)return;
+  try{await api("/api/shared/communications/"+b.dataset.callId+"/respond",{method:"POST",body:JSON.stringify({action:b.dataset.callAction})});await refresh();status(b.dataset.callAction==="accepted"?"Звонок принят. Дальше можно общаться сообщениями.":"Вызов отклонён.")}
+  catch(err){status(err.message)}
+ });
+ open.hidden=!token();
+ setInterval(()=>{if(token()){open.hidden=false;refresh()}else{open.hidden=true;panel.hidden=true}},5000);
+ window.addEventListener("focus",()=>{if(token())refresh()});
+})();
+</script>
+</body></html
