@@ -117,7 +117,7 @@ async function checkPassword(password,stored) {
 }
 async function auth(req,res,next) {
   try {
-    const token=String(req.headers.authorization||"").replace(/^Bearer\\s+/i,"");
+    const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
     if(!token)return res.status(401).json({error:"Требуется вход в систему."});
     const r=await pool.query("SELECT p.id,p.login,p.full_name,p.profile,p.status FROM player_sessions s JOIN players p ON p.id=s.player_id WHERE s.token_hash=$1 AND s.expires_at>NOW()",[hashToken(token)]);
     if(!r.rows[0])return res.status(401).json({error:"Сеанс истёк. Войдите снова."});
@@ -197,12 +197,13 @@ app.get("/api/shared/world",async(_req,res)=>{
 });
 app.post("/api/shared/admin/world",adminOnly,async(req,res)=>{
   const {gameDate,gameSeconds,state={}}=req.body||{};
-  if(gameDate!==undefined&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(gameDate)))return res.status(400).json({error:"Дата должна быть в формате ГГГГ-ММ-ДД."});
+  if(gameDate!==undefined&&!/^\d{4}-\d{2}-\d{2}$/.test(String(gameDate)))return res.status(400).json({error:"Дата должна быть в формате ГГГГ-ММ-ДД."});
   if(gameSeconds!==undefined&&(!Number.isInteger(Number(gameSeconds))||Number(gameSeconds)<0))return res.status(400).json({error:"Некорректное игровое время."});
   const r=await pool.query("UPDATE shared_world SET game_date=COALESCE($1,game_date),game_seconds=COALESCE($2,game_seconds),state=COALESCE($3,state),updated_at=NOW() WHERE id=1 RETURNING *",[gameDate||null,gameSeconds===undefined?null:Number(gameSeconds),state&&typeof state==="object"?JSON.stringify(state):null]);
   res.json({world:r.rows[0]});
 });
-\nconst jsonFrom = (s) => {
+
+const jsonFrom = (s) => {
   const clean = String(s || "").replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/, "").trim();
   try { return JSON.parse(clean); } catch { const a=clean.indexOf("{"), b=clean.lastIndexOf("}"); if(a>=0&&b>a) return JSON.parse(clean.slice(a,b+1)); throw new Error("ИИ вернул некорректный формат."); }
 };
