@@ -129,7 +129,7 @@ function changeEmployeeStatus(index,status){const p=careerRoster[index];if(!p)re
 function finishShift(){
  if(!running)return;running=false;renderClock();if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);
  const details=[];careerRoster.filter(p=>p.status==="active").forEach(p=>{const mentions=aiHistory.filter(x=>x.sender===p.name).length;const points=1+Math.floor(Math.random()*3)+(mentions?1:0)+(campaignEvents.length>3?1:0);p.points=(p.points||0)+points;p.shifts=(p.shifts||0)+1;const old=p.level||1;p.level=1+Math.floor(p.points/10);details.push({name:p.name,points,note:p.level>old?"повышен уровень подготовки":mentions?"участвовал в докладах":"получил опыт за работу в смене"})});
- shiftCount++;lastShiftReport={number:shiftCount-1,points:details.reduce((a,b)=>a+b.points,0),duration:formatDuration(shiftElapsed),events:campaignEvents.length,details};
+ shiftCount++;lastShiftReport={number:shiftCount,points:details.reduce((a,b)=>a+b.points,0),duration:formatDuration(shiftElapsed),events:campaignEvents.length,details};
  addEvent("Смена завершена. Итоги переданы в карьерное досье.");saveCareerState();$("game").classList.add("hidden");$("careerScreen").classList.remove("hidden");renderCareer();window.scrollTo(0,0);
 }
 function startNextShift(){
