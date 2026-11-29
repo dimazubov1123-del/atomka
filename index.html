@@ -107,6 +107,52 @@ function startGame(){
  updateReactorUI();initializeAI();if(timer)clearInterval(timer);timer=setInterval(tick,1000);window.scrollTo(0,0);
 }
 
+
+function renderShiftStaff(){const box=$("staffList");if(!box)return;box.replaceChildren();careerRoster.filter(p=>p.status==="active").forEach(p=>{const row=document.createElement("div");row.className="person";const left=document.createElement("div"),name=document.createElement("strong"),role=document.createElement("small");name.textContent=p.name;role.textContent=p.role;left.append(name,role);const tag=document.createElement("span");tag.className="tag";tag.textContent="УРОВЕНЬ "+(p.level||1);row.append(left,tag);box.append(row)})}
+function formatDuration(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h+" ч "+m+" мин"}
+function saveCareerState(){if(!campaignId)return;localStorage.setItem("atomkaCareer_"+campaignId,JSON.stringify({careerRoster,shiftCount,shiftElapsed,shiftStartSeconds,lastShiftReport,nextShiftPlan,careerCalls}))}
+function renderCareer(){
+ $("careerDate").textContent=campaignTimeDate()+" · смен начато: "+shiftCount;
+ $("nextShiftPlan").textContent=nextShiftPlan||"Ожидает согласования.";
+ const summary=lastShiftReport;$("shiftSummary").textContent=summary?"Смена №"+summary.number+" · "+summary.points+" баллов развития · "+summary.duration+" · событий: "+summary.events:"Смена ещё не завершена.";
+ const report=$("shiftReport");report.replaceChildren();if(summary)summary.details.forEach(d=>{const p=document.createElement("p");p.textContent=d.name+": +"+d.points+" балла · "+d.note;report.append(p)});
+ const roster=$("careerRoster");roster.replaceChildren();careerRoster.forEach((p,i)=>{const row=document.createElement("div");row.className="career-person";const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");name.textContent=p.name+" · "+p.role;meta.textContent="Статус: "+({active:"в составе",vacation:"в отпуске",dismissed:"уволен",reserve:"кадровый резерв"}[p.status]||p.status)+" · Уровень "+(p.level||1)+" · Баллы: "+(p.points||0)+" · Смен: "+(p.shifts||0);info.append(name,meta);const actions=document.createElement("div");actions.className="career-actions";
+ if(p.status==="active"){const b=document.createElement("button");b.textContent="В отпуск";b.onclick=()=>changeEmployeeStatus(i,"vacation");actions.append(b)}
+ if(p.status==="vacation"){const b=document.createElement("button");b.textContent="Вернуть";b.onclick=()=>changeEmployeeStatus(i,"active");actions.append(b)}
+ if(p.status==="reserve"){const b=document.createElement("button");b.textContent="Зачислить в состав";b.onclick=()=>changeEmployeeStatus(i,"active");actions.append(b)}
+ if(p.status!=="dismissed"){const b=document.createElement("button");b.className="danger";b.textContent="Уволить";b.onclick=()=>changeEmployeeStatus(i,"dismissed");actions.append(b)}
+ row.append(info,actions);roster.append(row)});
+ const log=$("managementLog");log.replaceChildren();careerCalls.slice(-8).forEach(c=>{const p=document.createElement("p");p.textContent=c;log.append(p)});
+}
+function changeEmployeeStatus(index,status){const p=careerRoster[index];if(!p)return;if(status==="dismissed"&&!confirm("Уволить сотрудника "+p.name+"?"))return;p.status=status;renderCareer();renderShiftStaff();saveCareerState();careerCalls.push(p.name+": статус изменён — "+status)}
+function finishShift(){
+ if(!running)return;running=false;renderClock();if(timer)clearInterval(timer);if(worldPoll)clearInterval(worldPoll);
+ const details=[];careerRoster.filter(p=>p.status==="active").forEach(p=>{const mentions=aiHistory.filter(x=>x.sender===p.name).length;const points=1+Math.floor(Math.random()*3)+(mentions?1:0)+(campaignEvents.length>3?1:0);p.points=(p.points||0)+points;p.shifts=(p.shifts||0)+1;const old=p.level||1;p.level=1+Math.floor(p.points/10);details.push({name:p.name,points,note:p.level>old?"повышен уровень подготовки":mentions?"участвовал в докладах":"получил опыт за работу в смене"})});
+ shiftCount++;lastShiftReport={number:shiftCount-1,points:details.reduce((a,b)=>a+b.points,0),duration:formatDuration(shiftElapsed),events:campaignEvents.length,details};
+ addEvent("Смена завершена. Итоги переданы в карьерное досье.");saveCareerState();$("game").classList.add("hidden");$("careerScreen").classList.remove("hidden");renderCareer();window.scrollTo(0,0);
+}
+function startNextShift(){
+ const previous=seconds,hour=[0,8,16][Math.floor(Math.random()*3)];let next=Math.floor(previous/86400)*86400+hour*3600;if(next<=previous)next+=86400;seconds=next;shiftElapsed=0;shiftStartSeconds=seconds;reactor.nextEventAt=seconds+10800+Math.random()*10800;
+ $("careerScreen").classList.add("hidden");$("game").classList.remove("hidden");$("feed").replaceChildren();$("chatLog").replaceChildren();running=true;setSpeed(1);renderClock();renderShiftStaff();addEvent("Заступление на новую смену №"+(shiftCount+1)+". Время начала: "+gameStamp()+".");addEvent("План смены: "+nextShiftPlan);initializeAI();if(timer)clearInterval(timer);timer=setInterval(tick,1000);saveCareerState();window.scrollTo(0,0);
+}
+function addCareerLog(line){careerCalls.push(line);if(careerCalls.length>40)careerCalls=careerCalls.slice(-40);renderCareer()}
+async function callManagement(which){
+ if(!getAI()?.key){alert("Для телефонного разговора настройте API-ключ ИИ.");return}
+ const dy=which==="dyatlov",name=dy?"Анатолий Степанович Дятлов":"Николай Михайлович Фомин",role=dy?"заместитель главного инженера по эксплуатации второй очереди ЧАЭС":"главный инженер ЧАЭС";
+ const buttons=["callDyatlov","callFomin","callDyatlov2","callFomin2"].map(id=>$(id));buttons.forEach(b=>b.disabled=true);
+ const system="Ролевая симуляция ЧАЭС, 1984 год. Ты играешь только за "+name+", "+role+". Пользователь — начальник смены энергоблока №3. Отвечай сдержанно и по должности, в манере советского руководителя. Пользователь звонит для доклада об итогах смены, кадровых вопросов и уточнения плана следующей смены. Не пиши за игрока его реплики, приказы или действия. Не выдавай придуманные игровые указания за реальные исторические документы.";
+ try{const answer=await callAI([{role:"system",content:system},{role:"user",content:"Установлена телефонная связь. Представься и выслушай мой доклад или вопрос. Смен начато: "+shiftCount+". Состав: "+careerRoster.filter(p=>p.status==="active").map(p=>p.name+" ("+p.role+")").join("; ")+". Итог последней смены: "+(lastShiftReport?lastShiftReport.points+" баллов, событий "+lastShiftReport.events:"ещё нет")+". Текущий план: "+nextShiftPlan}],450);careerCalls.push("Звонок "+name+": "+answer);if(dy)nextShiftPlan=answer;renderCareer();saveCareerState()}catch(e){addCareerLog("Ошибка связи с "+name+": "+e.message)}finally{buttons.forEach(b=>b.disabled=false)}
+}
+function hireEmployee(){
+ const first=["Владимир Сергеевич","Александр Петрович","Михаил Андреевич","Олег Николаевич","Сергей Иванович","Виктор Павлович","Юрий Михайлович","Пётр Алексеевич"],last=["Ковалёв","Смирнов","Волков","Морозов","Соколов","Новиков","Зайцев","Фёдоров"];
+ const name=first[Math.floor(Math.random()*first.length)]+" "+last[Math.floor(Math.random()*last.length)],role=$("hireRole").value,npcIndex=npcProfiles.length;
+ npcProfiles.push([name,role,"новый сотрудник, исполнительный, стремится освоиться в коллективе","BSHU"]);
+ careerRoster.push({id:"hire-"+Date.now(),npcIndex,name,role,status:"reserve",points:0,level:1,shifts:0});
+ const o=document.createElement("option");o.value=String(npcIndex);o.textContent=name+" — "+role;$("recipient").append(o);
+ const c=document.createElement("option");c.value=String(npcIndex);c.textContent=name+" — "+role;$("callStaff").append(c);
+ renderCareer();saveCareerState();addCareerLog("Принят в кадровый резерв: "+name+" ("+role+").");
+}
+
 let reactor={power:0,target:0,temp:20,xenon:0,azsMode:"START",az5:false,startupWarned:false,alarm:"none",grid:"NORMAL",lights:"NORMAL",hazard:"NONE",eventNote:"Штатная обстановка",eventUntil:0,nextEventAt:0};
 let campaignEvents=[],humEnabled=false,alarmEnabled=true,alarmAcknowledged=false,audioContext=null,humNodes=null,alarmNodes=[],alarmTimer=null,lastAutoSaveMinute=-1;
 function unitState(){if(reactor.az5)return "АВАРИЙНЫЙ ОСТАНОВ";if(reactor.power<.1&&reactor.target<.1)return "ОСТАНОВЛЕН";return reactor.azsMode==="START"?"ПУСКОВОЙ РЕЖИМ":"УСЛОВНЫЙ РЕЖИМ РАБОТЫ"}
