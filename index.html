@@ -125,7 +125,7 @@ function advanceReactor(multiplier){
  reactor.power+=Math.sign(delta)*Math.min(Math.abs(delta),rate);
  const desiredTemp=20+reactor.power*.23;reactor.temp+=(desiredTemp-reactor.temp)*Math.min(.08,.0035*multiplier);
  const desiredXenon=reactor.power<1?Math.max(0,reactor.xenon-.002*multiplier):Math.min(96,18+reactor.power*.055);reactor.xenon+=(desiredXenon-reactor.xenon)*Math.min(.03,.0008*multiplier);
- const ready=reactor.azsMode==="START"&&reactor.power>=50&&reactor.target>=50&&Math.abs(reactor.target-reactor.power)<8&&reactor.alarm==="none"&&reactor.hazard==="NONE"&&!reactor.az5;
+ const ready=reactor.azsMode==="START"&&reactor.power>=50&&reactor.target>=50&&Math.abs(reactor.target-reactor.power)<8&&(reactor.alarm==="none"||reactor.alarm==="warning")&&reactor.hazard==="NONE"&&!reactor.az5;
  if(ready){if(!Number.isFinite(reactor.azsReadySince))reactor.azsReadySince=seconds;}else reactor.azsReadySince=null;
  if(reactor.azsMode==="START"&&reactor.power>50&&!reactor.startupWarned){reactor.startupWarned=true;reactor.alarm="warning";addEvent("ПРЕДУПРЕЖДЕНИЕ ИГРОВОЙ МОДЕЛИ: мощность превысила условный рубеж, АЗС остаётся в режиме «ПУСК».");playAlarm("warning");notifyNPCEvent("Появилось предупреждение игровой модели. АЗС остаётся в режиме «ПУСК». Доложите начальнику смены об общей обстановке; не предлагайте технических операций.");}
  if(reactor.azsMode==="START"&&reactor.power<=50)reactor.startupWarned=false;
