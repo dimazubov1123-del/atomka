@@ -83,6 +83,18 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     INSERT INTO shared_world(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
+    CREATE TABLE IF NOT EXISTS station_events (
+      id BIGSERIAL PRIMARY KEY,
+      source_block INTEGER NOT NULL CHECK (source_block BETWEEN 1 AND 3),
+      event_type TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'serious',
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      game_date TEXT,
+      game_time TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS station_events_created_idx ON station_events(id);
     CREATE TABLE IF NOT EXISTS campaigns (
       id TEXT PRIMARY KEY, player_name TEXT NOT NULL, profile JSONB NOT NULL DEFAULT '{}'::jsonb,
       game_date TEXT, game_seconds BIGINT NOT NULL DEFAULT 28800, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -190,6 +202,29 @@ app.post("/api/shared/exams/:id/attempt",auth,async(req,res)=>{
   const r=await pool.query("INSERT INTO exam_attempts(assignment_id,player_id,score,total,passed,answers) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,score,total,passed,created_at",[id,req.player.id,score,total,passed,JSON.stringify(Array.isArray(answers)?answers.slice(0,30):[])]);
   await pool.query("UPDATE exam_assignments SET status=$2 WHERE id=$1",[id,passed?"passed":"failed"]);
   res.status(201).json({ok:true,attempt:r.rows[0]});
+});
+const STATION_EVENT_TYPES = new Set(["TURBINE_BURST","REACTOR_INCIDENT","PUMP_BURST","FIRE","GRID","OTHER"]);
+app.get("/api/station/events",async(req,res)=>{
+  try {
+    if(!pool)return res.status(503).json({error:"Общая база не подключена."});
+    if(req.query.latest==="1"){
+      const r=await pool.query("SELECT COALESCE(MAX(id),0)::bigint AS cursor FROM station_events");
+      return res.json({events:[],cursor:Number(r.rows[0].cursor)});
+    }
+    const after=Math.max(0,Number(req.query.after)||0);
+    const r=await pool.query("SELECT id,source_block AS \"sourceBlock\",event_type AS \"eventType\",severity,title,description,game_date AS \"gameDate\",game_time AS \"gameTime\",created_at AS \"createdAt\" FROM station_events WHERE id>$1 ORDER BY id ASC LIMIT 50",[after]);
+    res.json({events:r.rows,cursor:r.rows.length?Number(r.rows[r.rows.length-1].id):after});
+  } catch(e){console.error("station events read",e);res.status(500).json({error:"Не удалось получить общестанционные события."});}
+});
+app.post("/api/station/events",async(req,res)=>{
+  try {
+    if(!pool)return res.status(503).json({error:"Общая база не подключена."});
+    const b=req.body||{},sourceBlock=Number(b.sourceBlock),eventType=String(b.eventType||""),severity=String(b.severity||"serious");
+    const title=String(b.title||"").trim().slice(0,160),description=String(b.description||"").trim().slice(0,700);
+    if(![1,2,3].includes(sourceBlock)||!STATION_EVENT_TYPES.has(eventType)||!["warning","serious","critical"].includes(severity)||!title||!description)return res.status(400).json({error:"Некорректное общестанционное событие."});
+    const r=await pool.query("INSERT INTO station_events(source_block,event_type,severity,title,description,game_date,game_time) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,source_block AS \"sourceBlock\",event_type AS \"eventType\",severity,title,description,game_date AS \"gameDate\",game_time AS \"gameTime\",created_at AS \"createdAt\"",[sourceBlock,eventType,severity,title,description,String(b.gameDate||"").slice(0,40),String(b.gameTime||"").slice(0,16)]);
+    res.status(201).json({ok:true,event:r.rows[0]});
+  } catch(e){console.error("station event write",e);res.status(500).json({error:"Не удалось зарегистрировать общестанционное событие."});}
 });
 app.get("/api/shared/world",async(_req,res)=>{
   const r=await pool.query("SELECT game_date,game_seconds,state,updated_at FROM shared_world WHERE id=1");
