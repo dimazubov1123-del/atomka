@@ -415,7 +415,7 @@ function advanceReactor(multiplier){
 }
 function advanceRandomEvents(){
  if(!reactor.nextEventAt)reactor.nextEventAt=seconds+10800+Math.random()*10800;
- if(reactor.eventUntil&&seconds>=reactor.eventUntil){
+ if(reactor.eventUntil&&seconds>=reactor.eventUntil&&!reactor.eventPersistent){
   reactor.grid="NORMAL";reactor.lights="NORMAL";reactor.hazard="NONE";
   reactor.eventNote="Последствия события завершены. Обстановка штатная.";
   reactor.eventUntil=0;reactor.lastIncident=null;
@@ -484,7 +484,7 @@ function applyPlayerNarrativeEvent(message){
  else if(/свет\w* морг|замигал|пыль с потолка|посыпал\w* пыл/.test(t)){kind="нарушение обстановки в помещении";note="Зафиксировано изменение обстановки в помещении БЩУ."}
  else return powerEvent;
  const key=kind+"|"+Math.floor(seconds/90);if(reactor.lastNarrativeEventKey===key)return true;
- reactor.lastNarrativeEventKey=key;reactor.eventNote=note;reactor.eventUntil=seconds+600;
+ reactor.lastNarrativeEventKey=key;reactor.eventNote=note;reactor.eventUntil=seconds+600;if(/взрыв|взорвал|пожар|дым|огонь|задымлен|обрушен/.test(t))reactor.eventPersistent=true;if(/ликвидирова\w* авар|пожар\s+потушен|задымлен\w* устранен|опасность миновала/.test(t)){reactor.eventPersistent=false;reactor.eventUntil=seconds+1;reactor.eventNote="Начальник смены сообщил о ликвидации происшествия; требуется подтверждение ответственных служб.";}
  if(alarm==="az3"){reactor.alarm="az3";playAlarm("az3")}else if(reactor.alarm==="none"||reactor.alarm==="warning"){reactor.alarm="warning";playAlarm("warning")}
  if(/турбин|тг-?5|тг-?6/.test(t)){reactor.turbineStatus=reactor.turbineStatus||{};if(/отказ|встал|не отвечает|останов/.test(t))reactor.turbineStatus["ТГ-5"]="FAULT";else reactor.turbineVibration=Math.min(100,(reactor.turbineVibration||0)+25)}
  if(/гцн|насос/.test(t)){reactor.failedPumps=reactor.failedPumps||0;if(/отказ|встал|захлеб|останов/.test(t))reactor.failedPumps=Math.min(4,reactor.failedPumps+1)}
