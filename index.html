@@ -113,6 +113,20 @@ const staff=[
 ['Виктор Алексеевич Лебедев','Представитель химического цеха']
 ];
 const expNames={rookies:'Новички',junior:'Молодой персонал',experienced:'Опытный состав',mixed:'Смешанный состав'};
+let gameUnitId=3,stationEventCursor=0,stationEventPoller=null,stationAlertTimer=null,stationAIbusy=false;
+function makeStaffTraits(role){
+ const profiles=[
+ {match:/реактор|сиур|виур/i,skills:["внимательно ведёт наблюдения","хорошо ориентируется в документации","умеет спокойно докладывать"],strengths:["аналитический склад ума","высокая наблюдательность"],weaknesses:["не любит спешку","иногда слишком долго перепроверяет"],discipline:78+Math.floor(Math.random()*20),stress:65+Math.floor(Math.random()*30)},
+ {match:/турбин|сиут|виут/i,skills:["знает своё отделение","хорошо взаимодействует с машинистами","замечает изменения в работе оборудования"],strengths:["практический опыт","быстрая реакция на замечания"],weaknesses:["бывает резок в разговоре","не всегда подробно оформляет доклад"],discipline:72+Math.floor(Math.random()*25),stress:60+Math.floor(Math.random()*35)},
+ {match:/электр|цтаи/i,skills:["разбирается в своём профиле оборудования","аккуратен при осмотрах","умеет работать в бригаде"],strengths:["техническая внимательность","исполнительность"],weaknesses:["неохотно выступает перед руководством","предпочитает чёткие поручения"],discipline:75+Math.floor(Math.random()*23),stress:60+Math.floor(Math.random()*35)},
+ {match:/дозиметр/i,skills:["внимателен к сообщениям контроля","отделяет факты от предположений","аккуратно ведёт записи"],strengths:["наблюдательность","точность докладов"],weaknesses:["осторожен в выводах","может проявлять излишнюю тревожность"],discipline:80+Math.floor(Math.random()*18),stress:68+Math.floor(Math.random()*28)},
+ {match:/хим/i,skills:["работает с лабораторной документацией","умеет объяснять результаты специалистам","внимателен к оформлению"],strengths:["аккуратность","системность"],weaknesses:["не любит внезапные поручения","говорит формально"],discipline:78+Math.floor(Math.random()*20),stress:62+Math.floor(Math.random()*30)}
+ ];
+ const p=profiles.find(x=>x.match.test(role))||{skills:["исполнительность","работа в коллективе","соблюдение распорядка"],strengths:["ответственность","обучаемость"],weaknesses:["недостаточно опыта","нуждается в наставнике"],discipline:65+Math.floor(Math.random()*30),stress:55+Math.floor(Math.random()*40)};
+ return {skills:[...p.skills],strengths:[...p.strengths],weaknesses:[...p.weaknesses],discipline:p.discipline,stressTolerance:p.stress,experience:["до 1 года","2–4 года","5–8 лет","более 8 лет"][Math.floor(Math.random()*4)]};
+}
+function staffDossierText(p){const t=p.traits||(p.traits=makeStaffTraits(p.role));return "Опыт: "+t.experience+". Сильные стороны: "+t.strengths.join(", ")+". Профессиональные навыки: "+t.skills.join(", ")+". Слабые стороны: "+t.weaknesses.join(", ")+". Дисциплина: "+t.discipline+"/100. Стрессоустойчивость: "+t.stressTolerance+"/100."}
+function updateGameUnitLabels(){const n=Number(gameUnitId)||3;if($("gameUnitLabel"))$("gameUnitLabel").textContent="ЧЕРНОБЫЛЬСКАЯ АЭС · БЛОК №"+n;if($("consoleUnitTitle"))$("consoleUnitTitle").textContent="ПАРАМЕТРЫ ЭНЕРГОБЛОКА №"+n}
 function gameStamp(){const total=Math.max(0,Math.floor(seconds));const h=Math.floor(total/3600)%24,m=Math.floor(total%3600/60),s=total%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')}
 function campaignDate(){const parts=baseDate.split('-').map(Number);return new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+Math.floor(seconds/86400)))}
 function campaignTimeDate(){return campaignDate().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}
@@ -158,9 +172,10 @@ function startGame(){
  baseDate=$('date').value||'1984-10-15';seconds=[0,8,16][Math.floor(Math.random()*3)]*3600;
  campaignId=(crypto.randomUUID?crypto.randomUUID():"campaign-"+Date.now());localStorage.setItem("atomkaCampaignId",campaignId);aiHistory=[];campaignEvents=[];
  reactor={power:0,target:0,temp:20,xenon:0,azsMode:"START",az5:false,startupWarned:false,alarm:"none",grid:"NORMAL",lights:"NORMAL",hazard:"NONE",eventNote:"Штатная обстановка",eventUntil:0,nextEventAt:seconds+10800+Math.random()*10800,turbines:{"TG-5":"AVAILABLE","TG-6":"AVAILABLE"},testPlan:null,powerPace:.045,powerPaceName:"РАВНОМЕРНЫЙ ПОДЪЁМ",powerPaceUntil:seconds+300,azsReadySince:null,azsReviewAt:0};
- careerRoster=staff.map((p,i)=>({id:"staff-"+i,npcIndex:i,name:p[0],role:p[1],status:"active",points:0,level:1,shifts:0}));shiftCount=0;shiftElapsed=0;shiftStartSeconds=seconds;lastShiftReport=null;nextShiftPlan="Первичная смена. Ожидается постановка задач руководством станции.";careerCalls=[];careerTalks={};activeCareerTalkKey=null;
+ gameUnitId=Number($("careerUnitSelect")?.value||3);updateGameUnitLabels();stationEventCursor=0;
+ careerRoster=staff.map((p,i)=>{const traits=makeStaffTraits(p[1]);if(npcProfiles[i])npcProfiles[i][4]="reserve";return{id:"staff-"+i,npcIndex:i,name:p[0],role:p[1],status:"reserve",points:0,level:1,shifts:0,traits}});shiftCount=0;shiftElapsed=0;shiftStartSeconds=seconds;lastShiftReport=null;nextShiftPlan="Первичная смена. Ожидается постановка задач руководством станции.";careerCalls=[];careerTalks={};activeCareerTalkKey=null;
  lastAutoSaveMinute=-1;$('playerLine').textContent=profile.fio+' · '+profile.rank+' · Стаж: '+profile.experience;
- renderShiftStaff();$('staffNote').textContent='Начальная подготовка: '+expNames[profile.staffExp]+'. Состав и развитие сотрудников сохраняются между сменами.';
+ renderShiftStaff();updateGameUnitLabels();$('staffNote').textContent='Изучите личные дела кандидатов, зачислите подходящих специалистов в состав и сформируйте оперативную смену.';
  $('feed').replaceChildren();$('start').classList.add('hidden');$('game').classList.add('hidden');$('careerScreen').classList.remove('hidden');
  firstShiftPending=true;running=false;renderClock();updateReactorUI();renderCareer();$('careerPlayer').textContent=profile.fio+' · '+profile.rank;$('careerStatus').textContent='ОЖИДАНИЕ ЗАСТУПЛЕНИЯ';$('careerActionTitle').textContent='Первая смена сформирована';$('careerActionHint').textContent='Проверьте личный состав и план. Игровое время начнётся только после нажатия «Заступить на смену».';
  saveCareerState();window.scrollTo(0,0);
