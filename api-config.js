@@ -1,2 +1,2 @@
-// The backend URL will be filled in after the AI service is deployed.
-window.ATOMKA_API_URL = "";
+// Shared Atomka backend. Player AI keys remain in their own browser settings.
+window.ATOMKA_API_URL = "https://atomka-server.onrender.com";
