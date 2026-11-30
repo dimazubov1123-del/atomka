@@ -394,9 +394,7 @@ function updateReactorDiagnostics(multiplier){
  reactor.sensorConfidence=Number.isFinite(reactor.sensorConfidence)?reactor.sensorConfidence:100;
  reactor.equipmentWear=Number.isFinite(reactor.equipmentWear)?reactor.equipmentWear:0;
  reactor.coolingReserve=Number.isFinite(reactor.coolingReserve)?reactor.coolingReserve:100;
- const thermalTarget=Math.min(100,reactor.power*.065);
- if(reactor.az5)reactor.residualHeat=Math.max(0,reactor.residualHeat-.0009*multiplier);
- else reactor.residualHeat+=(thermalTarget-reactor.residualHeat)*Math.min(.025,.00018*multiplier);
+ // Тепловая инерция обновляется один раз в advanceReactor().
  reactor.equipmentWear=Math.min(100,reactor.equipmentWear+(reactor.power>1?.000012:.000003)*multiplier);
  const penalty=((reactor.failedPumps||0)*14)+(reactor.hazard!=="NONE"?8:0);
  const coolingTarget=Math.max(20,100-penalty-reactor.equipmentWear*.18);
@@ -439,15 +437,18 @@ function advanceReactor(multiplier){
  const loadTarget=reactor.power/10;
  const thermalResponse=1-Math.exp(-multiplier/900);
  reactor.thermalLoad+=(loadTarget-reactor.thermalLoad)*thermalResponse;
+ // Запаздывающие состояния: тепловая инерция сохраняется и после останова.
  const heatTarget=Math.min(100,reactor.thermalLoad*.65);
- if(!reactor.az5)reactor.residualHeat+=(heatTarget-reactor.residualHeat)*(1-Math.exp(-multiplier/1800));
+ const heatTau=reactor.az5?7200:2400;
+ reactor.residualHeat+=(heatTarget-reactor.residualHeat)*(1-Math.exp(-multiplier/heatTau));
  const coolingPenalty=(100-(reactor.coolingReserve??100))*.08;
  const desiredTemp=20+reactor.thermalLoad*2+(reactor.residualHeat||0)*.035+coolingPenalty+(reactor.turbineVibration||0)*.025;
- reactor.temp+=(desiredTemp-reactor.temp)*(1-Math.exp(-multiplier/700));
- // Ксеноновый показатель меняется с задержкой, а не пересчитывается мгновенно от мощности.
- const xenonProduction=reactor.thermalLoad*.00012;
- const xenonRemoval=(reactor.xenon||0)*(reactor.power<1?.0008:.0005);
- reactor.xenon=Math.max(0,Math.min(100,(reactor.xenon||0)+(xenonProduction-xenonRemoval)*multiplier));
+ reactor.temp+=(desiredTemp-reactor.temp)*(1-Math.exp(-multiplier/1200));
+ // Ксеноновый индекс — запаздывающий игровой показатель, не расчёт концентрации изотопа.
+ const xenonTarget=Math.min(100,reactor.thermalLoad*.72);
+ const xenonTau=reactor.power<1?5400:3600;
+ reactor.xenon+=(xenonTarget-(reactor.xenon||0))*(1-Math.exp(-multiplier/xenonTau));
+ reactor.xenon=Math.max(0,Math.min(100,reactor.xenon));
  // Турбина имеет собственную инерцию и не повторяет каждое изменение мощности один к одному.
  const rpmTarget=reactor.az5?0:(Number.isFinite(reactor.turbineRpmTarget)?reactor.turbineRpmTarget:Math.max(0,reactor.power*3));
  const rpmResponse=1-Math.exp(-multiplier/420);
