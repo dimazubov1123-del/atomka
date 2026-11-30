@@ -623,7 +623,7 @@ const alarmPatterns={
  mechanical:[{f:470,d:120,g:.14},{f:0,d:80},{f:590,d:120,g:.15},{f:0,d:80},{f:470,d:260,g:.15},{f:0,d:700}],
  comms:[{f:880,d:100,g:.12},{f:0,d:100},{f:880,d:100,g:.12},{f:0,d:900}]
 };
-function startAlarmLayer(kind,delay=0){if(!alarmEnabled)return;const p=alarmPatterns[kind]||alarmPatterns.warning;let count=0;const tick=()=>{if(!alarmEnabled)return;const step=p[count%p.length];if(step.f)tone(step.f,step.d,step.g);count++;const id=setTimeout(tick,step.d);alarmLayerTimers.push(id)};const id=setTimeout(tick,delay);alarmLayerTimers.push(id)}
+function startAlarmLayer(kind,delay=0){if(!alarmEnabled)return;const p=alarmPatterns[kind]||alarmPatterns.warning;let count=0;const schedule=ms=>{const id=setTimeout(()=>{alarmLayerTimers=alarmLayerTimers.filter(x=>x!==id);tick()},ms);alarmLayerTimers.push(id)};const tick=()=>{if(!alarmEnabled)return;const step=p[count%p.length];if(step.f)tone(step.f,step.d,step.g);count++;schedule(step.d)};schedule(delay)}
 function playAlarm(kind){if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;alarmAcknowledged=false;stopAlarmSound();startAlarmLayer(kind)}
 function addEmergencyAlarmLayer(kind,delay=0){if(!alarmEnabled)return;startAlarmLayer(kind,delay)}
 function playEmergencySymphony(reason="аварийное событие"){if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;alarmAcknowledged=false;stopAlarmSound();alarmSymphonyActive=true;addEmergencyAlarmLayer("mechanical",0);addEmergencyAlarmLayer("turbine",360);addEmergencyAlarmLayer("power",760);addEmergencyAlarmLayer("fire",1180);addEmergencyAlarmLayer("warning",1640);if(reactor.az5)addEmergencyAlarmLayer("az5",2100);addEvent("ЗВУКОВАЯ КАРТИНА АВАРИИ: включено многослойное оповещение ("+reason+"). Сигналы разных систем звучат одновременно.");}
