@@ -427,7 +427,8 @@ function advanceReactor(multiplier){
  const target=reactor.az5?0:Math.max(0,Math.min(1000,Number(reactor.target)||0));
  const delta=target-reactor.power;
  // Игровая динамика мощности: плавное изменение задания с ограничением скорости и ускорения.
- const maxRampRate=.16,acceleration=.006;
+ const disturbanceActive=Number(reactor.powerDisturbanceUntil||0)>seconds;
+ const maxRampRate=disturbanceActive?.32:.16,acceleration=disturbanceActive?.012:.006;
  const desiredRate=Math.sign(delta)*Math.min(maxRampRate,Math.sqrt(2*acceleration*Math.abs(delta)));
  const rateChange=Math.max(-acceleration*dt,Math.min(acceleration*dt,desiredRate-reactor.powerRampRate));
  reactor.powerRampRate+=rateChange;
@@ -570,19 +571,25 @@ function applyPlayerNarrativeEvent(message){
  if(!narrated)return false;
  if(/аз\s*-?\s*5|аварийн\w* защит/.test(t))return false;
  let powerEvent=false;
- if(/мощност/.test(t)&&/(скач|резк\w* (?:рост|подъем|повыш|увелич)|вырос|подскочил|взлетел|упал|обвал|резк\w* (?:паден|сниж|спад)|снизил)/.test(t)){
+ const powerMention=/(?:мощност[а-яё]*|мвт)/.test(t);
+ const powerRise=/(скач\w*|резк\w*\s*(?:рост|подъем|повыш|увелич)|вырос\w*|подскочил\w*|взлетел\w*|повысил\w*|увеличил\w*)/.test(t);
+ const powerFall=/(упал\w*|упад\w*|обвал\w*|паден\w*|сниж\w*|спад\w*|просад\w*|уменьшил\w*|вниз)/.test(t);
+ if(powerMention&&(powerRise||powerFall)){
   if(reactor.az5){addEvent("Поступило сообщение об изменении мощности, однако АЗ-5 уже задействована. Задание остаётся равным нулю.");return true;}
-  const down=/(упал|обвал|паден|сниж|спад)/.test(t)&&!/(рост|повыш|увелич|скачок вверх)/.test(t);
-  const explicit=t.match(/(?:на|до)\s*(\d+(?:[.,]\d+)?)\s*(?:игровых\s*)?мвт/);
-  const amount=explicit?Number(explicit[1].replace(",",".")):Math.max(25,Math.round((reactor.power||reactor.target||100)*(down?.22:.25)));
-  const before=reactor.power;
+  const down=powerFall&&!/(рост|повыш|увелич|вверх)/.test(t);
+  const explicit=t.match(/до\s*(\d+(?:[.,]\d+)?)\s*(?:игровых\s*)?мвт/);
+  const base=Math.max(reactor.power||0,reactor.target||0,100);
+  const amount=explicit?Number(explicit[1].replace(",",".")):Math.max(20,Math.round(base*(down?.22:.25)));
+  const before=Number(reactor.power)||0;
   const after=explicit?Math.max(0,Math.min(1000,amount)):Math.max(0,Math.min(1000,before+(down?-amount:amount)));
   reactor.target=after;
   reactor.powerDisturbance=down?"СНИЖЕНИЕ":"ПОВЫШЕНИЕ";
-  reactor.eventNote=down?"Зафиксировано резкое снижение мощности. Показания связанных систем изменяются.":"Зафиксирован резкий рост мощности. Показания связанных систем изменяются.";
+  reactor.powerDisturbanceUntil=seconds+180;
+  reactor.powerRampRate=(down?-1:1)*Math.max(Math.abs(reactor.powerRampRate||0),.08);
+  reactor.eventNote=down?"Зафиксировано резкое снижение мощности. Показания связанных систем изменяются с задержкой.":"Зафиксирован резкий рост мощности. Показания связанных систем изменяются с задержкой.";
   reactor.eventUntil=seconds+600;reactor.alarm="warning";playAlarm("warning");powerEvent=true;
-  addEvent("ИЗМЕНЕНИЕ ЗАДАНИЯ МОЩНОСТИ: "+before.toFixed(1)+" → "+after.toFixed(1)+" МВт. "+reactor.eventNote);
-  updateReactorUI();notifyNPCEvent("Начальник смены сообщил о резком изменении мощности: задание изменено с "+before.toFixed(1)+" до "+after.toFixed(1)+" МВт. Персонал должен сверить показания и доложить наблюдаемое.");
+  addEvent("ВОЗМУЩЕНИЕ МОЩНОСТИ: "+before.toFixed(1)+" → целевое значение "+after.toFixed(1)+" МВт. Фактическая мощность начнёт изменяться постепенно.");
+  updateReactorUI();notifyNPCEvent("Зафиксировано резкое "+(down?"снижение":"повышение")+" мощности. Текущее показание: "+before.toFixed(1)+" МВт; новое задание: "+after.toFixed(1)+" МВт. Персонал докладывает свои наблюдения, проверяет расхождения показаний и реакцию оборудования. Не повторяйте одну и ту же фразу хором.");
   return true;
  }
  let kind="",alarm="warning",note="";
