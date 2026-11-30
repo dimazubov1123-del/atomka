@@ -103,8 +103,8 @@
 <div class="console-title"><div><div class="console-sub">БЛОЧНЫЙ ЩИТ УПРАВЛЕНИЯ</div><h2 id="consoleUnitTitle">ПАРАМЕТРЫ ЭНЕРГОБЛОКА №3</h2></div><div class="status" id="reactorStatusBadge">● ОСТАНОВЛЕН</div></div>
 <div class="instrument-grid">
 <div class="instrument power"><small>Мощность блока</small><strong id="powerValue">0.0</strong><span class="unit"> МВт</span><div class="meterbar"><span id="powerBar"></span></div><em id="targetPowerLabel">Задание: 0.0 МВт</em></div>
-<div class="instrument"><small>Температура</small><strong id="tempValue">20.0</strong><span class="unit"> °C</span></div>
-<div class="instrument warning"><small>Отравление ксеноном</small><strong id="xenonValue">0</strong><span class="unit"> / 100</span><div class="meterbar"><span id="xenonBar"></span></div><em>Текущее значение</em></div>
+<div class="instrument"><small>Тепловое состояние</small><strong id="tempValue">20.0</strong><span class="unit"> индекс</span></div>
+<div class="instrument warning"><small>Ксенон-135 · индекс</small><strong id="xenonValue">0</strong><span class="unit"> / 100</span><div class="meterbar"><span id="xenonBar"></span></div><em>Текущее значение</em></div>
 <div class="instrument"><small>Состояние блока</small><strong id="unitStateValue" style="font-size:18px">ОСТАНОВЛЕН</strong><em id="unitStateHint">Ожидание начала сценария</em></div>
 </div>
 <div class="console-card" style="grid-column:1/-1"><h3>Состояние реакторных систем</h3><div class="metricgrid"><div class="metric"><small>Остаточное тепловыделение</small><b id="thermalMemoryValue">0%</b><p class="hint">Остаточное тепловыделение</p></div><div class="metric"><small>Отвод тепла</small><b id="coolingReserveValue">100%</b><p class="hint">Состояние системы охлаждения</p></div><div class="metric"><small>Достоверность измерений</small><b id="sensorConfidenceValue">100%</b><p class="hint">Качество измерительных каналов</p></div><div class="metric"><small>Износ оборудования</small><b id="equipmentWearValue">0%</b><p class="hint">Накопительный износ</p></div></div><p class="hint" id="reactorDiagnosticNote">Показания приборов и состояние оборудования обновляются по мере изменения режима.</p></div>
@@ -289,7 +289,7 @@ async function startGame(){
  baseDate=$('date').value||'1984-10-15';seconds=[0,8,16][Math.floor(Math.random()*3)]*3600;
  campaignId=atomkaPlayer?.id?("player-"+atomkaPlayer.id):(crypto.randomUUID?crypto.randomUUID():"campaign-"+Date.now());localStorage.setItem("atomkaCampaignId",campaignId);aiHistory=[];phoneHistories={};bshuVisitors=[];campaignEvents=[];
  await loadAccountCareer();
- reactor={power:0,target:0,powerRampRate:0,thermalLoad:0,temp:20,xenon:0,turbineRpm:0,turbineVibration:0,failedPumps:0,residualHeat:0,coolingReserve:100,sensorConfidence:100,equipmentWear:0,sensorFaultUntil:0,nextModelEventAt:seconds+3600+Math.random()*5400,diagnosticNote:"Показания приборов согласуются.",turbineStatus:{"ТГ-5":"AVAILABLE","ТГ-6":"AVAILABLE"},azsMode:"START",az5:false,startupWarned:false,alarm:"none",grid:"NORMAL",lights:"NORMAL",hazard:"NONE",eventNote:"Штатная обстановка",eventUntil:0,nextEventAt:seconds+10800+Math.random()*10800,pendingOrders:[],saurStatus:"НЕ НАЗНАЧЕНО",turbines:{"TG-5":"AVAILABLE","TG-6":"AVAILABLE"},testPlan:null,azsReadySince:null,azsReviewAt:0};
+ reactor={power:0,target:0,powerRampRate:0,thermalLoad:0,residualHeat:0,xenonIodine:0,temp:20,xenon:0,turbineRpm:0,turbineVibration:0,failedPumps:0,residualHeat:0,coolingReserve:100,sensorConfidence:100,equipmentWear:0,sensorFaultUntil:0,nextModelEventAt:seconds+3600+Math.random()*5400,diagnosticNote:"Показания приборов согласуются.",turbineStatus:{"ТГ-5":"AVAILABLE","ТГ-6":"AVAILABLE"},azsMode:"START",az5:false,startupWarned:false,alarm:"none",grid:"NORMAL",lights:"NORMAL",hazard:"NONE",eventNote:"Штатная обстановка",eventUntil:0,nextEventAt:seconds+10800+Math.random()*10800,pendingOrders:[],saurStatus:"НЕ НАЗНАЧЕНО",turbines:{"TG-5":"AVAILABLE","TG-6":"AVAILABLE"},testPlan:null,azsReadySince:null,azsReviewAt:0};
  gameUnitId=Number($("careerUnitSelect")?.value||3);updateGameUnitLabels();stationEventCursor=0;
  if(!Array.isArray(careerRoster))careerRoster=[];shiftElapsed=0;shiftStartSeconds=seconds;careerTalks=careerTalks||{};activeCareerTalkKey=null;
  lastAutoSaveMinute=-1;$('playerLine').textContent=profile.fio+' · '+profile.rank+' · Стаж: '+profile.experience;
@@ -390,17 +390,19 @@ function updateReactorUI(){
  $("alarmToggle").textContent="СИГНАЛЫ: "+(alarmEnabled?"ВКЛ":"ВЫКЛ");$("alarmToggle").classList.toggle("sound-on",alarmEnabled);
 }
 function updateReactorDiagnostics(multiplier){
- reactor.residualHeat=Number.isFinite(reactor.residualHeat)?reactor.residualHeat:0;
+ const dt=Math.max(0,Math.min(30,Number(multiplier)||0));
  reactor.sensorConfidence=Number.isFinite(reactor.sensorConfidence)?reactor.sensorConfidence:100;
  reactor.equipmentWear=Number.isFinite(reactor.equipmentWear)?reactor.equipmentWear:0;
  reactor.coolingReserve=Number.isFinite(reactor.coolingReserve)?reactor.coolingReserve:100;
- // Тепловая инерция обновляется один раз в advanceReactor().
- reactor.equipmentWear=Math.min(100,reactor.equipmentWear+(reactor.power>1?.000012:.000003)*multiplier);
- const penalty=((reactor.failedPumps||0)*14)+(reactor.hazard!=="NONE"?8:0);
- const coolingTarget=Math.max(20,100-penalty-reactor.equipmentWear*.18);
- reactor.coolingReserve+=(coolingTarget-reactor.coolingReserve)*Math.min(.02,.00012*multiplier);
- if(reactor.sensorFaultUntil>seconds)reactor.sensorConfidence=Math.max(35,reactor.sensorConfidence-.0008*multiplier);
- else reactor.sensorConfidence=Math.min(100,reactor.sensorConfidence+.00035*multiplier);
+ const load=Math.max(0,Math.min(1,(reactor.power||0)/1000));
+ const pumpPenalty=(reactor.failedPumps||0)*14;
+ const hazardPenalty=reactor.hazard!=="NONE"?8:0;
+ const wearPenalty=reactor.equipmentWear*.18;
+ const coolingTarget=Math.max(15,100-pumpPenalty-hazardPenalty-wearPenalty);
+ reactor.coolingReserve+=(coolingTarget-reactor.coolingReserve)*(1-Math.exp(-dt/240));
+ reactor.equipmentWear=Math.min(100,reactor.equipmentWear+(load>.01?(0.000012+load*.000018):.000002)*dt);
+ if(reactor.sensorFaultUntil>seconds)reactor.sensorConfidence=Math.max(35,reactor.sensorConfidence-.0008*dt);
+ else reactor.sensorConfidence=Math.min(100,reactor.sensorConfidence+.00035*dt);
  if(!reactor.nextModelEventAt)reactor.nextModelEventAt=seconds+3600+Math.random()*5400;
  if(seconds>=reactor.nextModelEventAt){
   reactor.nextModelEventAt=seconds+5400+Math.random()*9000;
@@ -409,56 +411,54 @@ function updateReactorDiagnostics(multiplier){
    reactor.sensorFaultUntil=seconds+900+Math.random()*1800;
    reactor.diagnosticNote="Зафиксирована нестабильность одного из измерительных каналов. Причина устанавливается.";
    addEvent("ДИАГНОСТИКА: выявлена нестабильность одного из измерительных каналов. Показания требуют подтверждения.");
-   notifyNPCEvent("В игровой диагностике отмечена нестабильность измерительного канала. Не объявляй неисправность подтверждённой: персонал должен доложить, какие сведения доступны и что требует проверки.");
+   notifyNPCEvent("Отмечена нестабильность измерительного канала. Не объявляй неисправность подтверждённой: персонал должен доложить, какие сведения доступны и что требует проверки.");
   }
  }
  reactor.coolingReserve=Math.max(0,Math.min(100,reactor.coolingReserve));
  reactor.sensorConfidence=Math.max(0,Math.min(100,reactor.sensorConfidence));
- reactor.residualHeat=Math.max(0,Math.min(100,reactor.residualHeat));
 }
 function advanceReactor(multiplier){
- updateReactorDiagnostics(multiplier);
- // Мощность следует за заданием с инерцией: разгон и торможение не происходят мгновенно.
+ const dt=Math.max(0,Math.min(30,Number(multiplier)||0));
+ updateReactorDiagnostics(dt);
  reactor.powerRampRate=Number.isFinite(reactor.powerRampRate)?reactor.powerRampRate:0;
- reactor.thermalLoad=Number.isFinite(reactor.thermalLoad)?reactor.thermalLoad:Math.max(0,Math.min(100,reactor.power/10));
+ reactor.thermalLoad=Number.isFinite(reactor.thermalLoad)?reactor.thermalLoad:Math.max(0,Math.min(1,(reactor.power||0)/1000));
+ reactor.residualHeat=Number.isFinite(reactor.residualHeat)?reactor.residualHeat:0;
+ reactor.xenonIodine=Number.isFinite(reactor.xenonIodine)?reactor.xenonIodine:0;
  const target=reactor.az5?0:Math.max(0,Math.min(1000,Number(reactor.target)||0));
  const delta=target-reactor.power;
+ // Игровая динамика мощности: плавное изменение задания с ограничением скорости и ускорения.
  const maxRampRate=.16,acceleration=.006;
  const desiredRate=Math.sign(delta)*Math.min(maxRampRate,Math.sqrt(2*acceleration*Math.abs(delta)));
- const rateChange=Math.max(-acceleration*multiplier,Math.min(acceleration*multiplier,desiredRate-reactor.powerRampRate));
+ const rateChange=Math.max(-acceleration*dt,Math.min(acceleration*dt,desiredRate-reactor.powerRampRate));
  reactor.powerRampRate+=rateChange;
  const previousPower=reactor.power;
- reactor.power=Math.max(0,Math.min(1000,reactor.power+reactor.powerRampRate*multiplier));
+ reactor.power=Math.max(0,Math.min(1000,reactor.power+reactor.powerRampRate*dt));
  if((delta>0&&reactor.power>=target)||(delta<0&&reactor.power<=target)){
   reactor.power=target;reactor.powerRampRate=0;
  }
  if(reactor.az5)reactor.target=0;
- // Тепловое состояние отстаёт от изменения мощности и продолжает меняться после останова.
- const loadTarget=reactor.power/10;
- const thermalResponse=1-Math.exp(-multiplier/900);
- reactor.thermalLoad+=(loadTarget-reactor.thermalLoad)*thermalResponse;
- // Запаздывающие состояния: тепловая инерция сохраняется и после останова.
- const heatTarget=Math.min(100,reactor.thermalLoad*.65);
- const heatTau=reactor.az5?7200:2400;
- reactor.residualHeat+=(heatTarget-reactor.residualHeat)*(1-Math.exp(-multiplier/heatTau));
- const coolingPenalty=(100-(reactor.coolingReserve??100))*.08;
- const desiredTemp=20+reactor.thermalLoad*2+(reactor.residualHeat||0)*.035+coolingPenalty+(reactor.turbineVibration||0)*.025;
- reactor.temp+=(desiredTemp-reactor.temp)*(1-Math.exp(-multiplier/1200));
- // Ксеноновый индекс — запаздывающий игровой показатель, не расчёт концентрации изотопа.
- const xenonTarget=Math.min(100,reactor.thermalLoad*.72);
- const xenonTau=reactor.power<1?5400:3600;
- reactor.xenon+=(xenonTarget-(reactor.xenon||0))*(1-Math.exp(-multiplier/xenonTau));
- reactor.xenon=Math.max(0,Math.min(100,reactor.xenon));
- // Турбина имеет собственную инерцию и не повторяет каждое изменение мощности один к одному.
- const rpmTarget=reactor.az5?0:(Number.isFinite(reactor.turbineRpmTarget)?reactor.turbineRpmTarget:Math.max(0,reactor.power*3));
- const rpmResponse=1-Math.exp(-multiplier/420);
- reactor.turbineRpm=Math.max(0,(reactor.turbineRpm||0)+(rpmTarget-(reactor.turbineRpm||0))*rpmResponse);
- if(reactor.turbineVibration>0)reactor.turbineVibration=Math.max(0,reactor.turbineVibration*Math.exp(-multiplier/1500));
- if(reactor.az5&&previousPower>0&&reactor.power===0){
-  reactor.az5Status="МОЩНОСТЬ СНИЖЕНА ДО НУЛЯ";
-  reactor.eventNote="Мощность снизилась до нуля. Остаточное тепловыделение и охлаждение продолжают изменяться.";
+ const loadTarget=reactor.power/1000;
+ reactor.thermalLoad+=(loadTarget-reactor.thermalLoad)*(1-Math.exp(-dt/900));
+ const thermal=reactor.thermalLoad;
+ const residualTarget=reactor.az5?0:thermal*.72;
+ const residualTau=reactor.az5?7200:2400;
+ reactor.residualHeat+=(residualTarget-reactor.residualHeat)*(1-Math.exp(-dt/residualTau));
+ const iodineTarget=thermal*100;
+ reactor.xenonIodine+=(iodineTarget-reactor.xenonIodine)*(1-Math.exp(-dt/1800));
+ const xenonProduction=(reactor.xenonIodine-reactor.xenon)*(1-Math.exp(-dt/3600));
+ const xenonBurnoff=(reactor.power/1000)*(reactor.xenon||0)*(1-Math.exp(-dt/9000));
+ reactor.xenon=Math.max(0,Math.min(100,(reactor.xenon||0)+xenonProduction-xenonBurnoff));
+ const coolingPenalty=(100-(reactor.coolingReserve??100))*.22;
+ const heatIndexTarget=20+thermal*72+(reactor.residualHeat||0)*18+coolingPenalty+(reactor.turbineVibration||0)*.08;
+ reactor.temp+=(heatIndexTarget-reactor.temp)*(1-Math.exp(-dt/700));
+ const rpmTarget=reactor.az5?0:(Number.isFinite(reactor.turbineRpmTarget)?reactor.turbineRpmTarget:reactor.power*3);
+ reactor.turbineRpm=Math.max(0,(reactor.turbineRpm||0)+(rpmTarget-(reactor.turbineRpm||0))*(1-Math.exp(-dt/420)));
+ if(reactor.turbineVibration>0)reactor.turbineVibration=Math.max(0,reactor.turbineVibration*Math.exp(-dt/1500));
+ if(reactor.az5&&previousPower>0&&reactor.power===0&&!reactor.az5ZeroLogged){
+  reactor.az5ZeroLogged=true;reactor.az5Status="МОЩНОСТЬ СНИЖЕНА ДО НУЛЯ";
+  reactor.eventNote="Мощность снизилась до нуля. Тепловое состояние и остаточное тепловыделение продолжают изменяться.";
   addEvent("Мощность снизилась до нуля после АЗ-5. Остаточное тепловыделение сохраняется.");
-  notifyNPCEvent("Мощность снизилась до нуля после АЗ-5. Остаточное тепловыделение сохраняется; персонал докладывает наблюдаемые показания и состояние оборудования.");
+  notifyNPCEvent("Мощность снизилась до нуля после АЗ-5. Тепловое состояние продолжает изменяться; персонал докладывает наблюдаемые показания.");
  }
  const ready=reactor.azsMode==="START"&&reactor.power>0&&Math.abs(reactor.target-reactor.power)<8&&(reactor.alarm==="none"||reactor.alarm==="warning")&&reactor.hazard==="NONE"&&!reactor.az5;
  if(ready){if(!Number.isFinite(reactor.azsReadySince))reactor.azsReadySince=seconds;}else reactor.azsReadySince=null;
