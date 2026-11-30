@@ -394,8 +394,9 @@ function updateReactorDiagnostics(multiplier){
  reactor.sensorConfidence=Number.isFinite(reactor.sensorConfidence)?reactor.sensorConfidence:100;
  reactor.equipmentWear=Number.isFinite(reactor.equipmentWear)?reactor.equipmentWear:0;
  reactor.coolingReserve=Number.isFinite(reactor.coolingReserve)?reactor.coolingReserve:100;
- const thermalTarget=reactor.az5?Math.max(reactor.power*.065,reactor.residualHeat*.985):Math.min(100,reactor.power*.065);
- reactor.residualHeat+=(thermalTarget-reactor.residualHeat)*Math.min(.025,.00018*multiplier);
+ const thermalTarget=Math.min(100,reactor.power*.065);
+ if(reactor.az5)reactor.residualHeat=Math.max(0,reactor.residualHeat-.0009*multiplier);
+ else reactor.residualHeat+=(thermalTarget-reactor.residualHeat)*Math.min(.025,.00018*multiplier);
  reactor.equipmentWear=Math.min(100,reactor.equipmentWear+(reactor.power>1?.000012:.000003)*multiplier);
  const penalty=((reactor.failedPumps||0)*14)+(reactor.hazard!=="NONE"?8:0);
  const coolingTarget=Math.max(20,100-penalty-reactor.equipmentWear*.18);
@@ -423,7 +424,7 @@ function advanceReactor(multiplier){
   const before=Math.max(0,Number(reactor.power)||0);
   const fall=Math.max(1.5,before*.022)*multiplier;
   reactor.power=Math.max(0,before-fall);reactor.target=0;
-  const desiredTemp=20+reactor.power*.20+(reactor.residualHeat||0)*.035+(reactor.turbineVibration||0)*.025;
+  const desiredTemp=20+reactor.power*.20+(reactor.residualHeat||0)*.035+(100-(reactor.coolingReserve??100))*.08+(reactor.turbineVibration||0)*.025;
   reactor.temp+=(desiredTemp-reactor.temp)*Math.min(.045,.0018*multiplier);
   const xenonTarget=reactor.power<1?Math.min(100,(reactor.xenon||0)+.012*multiplier):Math.min(96,18+reactor.power*.055);
   reactor.xenon=Math.max(0,Math.min(100,(reactor.xenon||0)+(xenonTarget-(reactor.xenon||0))*Math.min(.012,.00022*multiplier)));
