@@ -614,31 +614,77 @@ function applyPlayerNarrativeEvent(message){
  addEvent("СОБЫТИЕ ОТ ИГРОКА: "+kind+". "+note);updateReactorUI();notifyNPCEvent("Игрок описал событие: "+raw+". Обстановка обновлена: "+note+" Реагируйте как очевидцы, не выдумывайте подтверждения.");return true;
 }
 function applyNaturalPowerOrder(message){const t=message.toLowerCase().replace(/ё/g,"е");if(/оборот|частот\w* вращен/.test(t)&&/(подним|повыс|увелич|сниз|опуст|уменьш|установ|держать)/.test(t)){const m=t.match(/(?:до|на|уров(?:не|ень))\s*(\d+(?:[.,]\d+)?)/);if(m){const v=Math.max(0,Math.min(6000,Number(m[1].replace(",","."))));reactor.turbineRpmTarget=v;addEvent("Начальник смены изменил задание оборотов турбины: "+v.toFixed(0)+".");updateReactorUI();notifyNPCEvent("Начальник смены изменил задание оборотов турбины: "+v.toFixed(0)+". Сотрудники докладывают о наблюдаемых изменениях.");return true;}}if(!/(мощност|мвт)/i.test(t)||!/(подним|повыс|увелич|сниз|опуст|уменьш|установ|держать)/i.test(t))return false;let n= t.match(/(?:до|на|уров(?:не|ень)|значени[ея])\s*(\d+(?:[.,]\d+)?)/i);let target;if(n){const v=Number(n[1].replace(",","."));target=/\bна\s*\d/i.test(t)?reactor.target+((/сниз|опуст|уменьш/.test(t))?-v:v):v;}else{const step=Number((t.match(/(\d+(?:[.,]\d+)?)\s*мвт/i)||[])[1]||10);target=reactor.target+((/сниз|опуст|уменьш/.test(t))?-step:step);}setPowerTarget(target);return true;}
-function switchAZS(source="ИИ СМЕНЫ"){if(reactor.az5){addEvent("Переход АЗС в режим «РАБОТА» заблокирован: АЗ-5 уже активирована.");return false;}if(reactor.azsMode!=="START")return false;if(!Number.isFinite(reactor.azsReadySince)||seconds-reactor.azsReadySince<300)return false;reactor.azsMode="WORK";reactor.azsChangedAt=seconds;(reactor.pendingOrders||[]).forEach(o=>{if(o.type==="AZS_WORK"&&o.status==="pending"){o.status="completed";o.completedAt=seconds;}});if(reactor.alarm==="warning"){reactor.alarm="none";stopAlarmSound()}addEvent("ИИ смены исполнил распоряжение начальника: игровой статус АЗС изменён на «РАБОТА».");updateReactorUI();notifyNPCEvent("Игровой статус АЗС изменён на «РАБОТА» по распоряжению начальника смены. Сотрудники подтверждают получение информации; не описывайте технические процедуры.");return true;}
+function switchAZS(source="ИИ СМЕНЫ"){if(reactor.az5){addEvent("Переход АЗС в режим «РАБОТА» заблокирован: АЗ-5 уже активирована.");return false;}if(reactor.azsMode!=="START")return false;if(!Number.isFinite(reactor.azsReadySince)||seconds-reactor.azsReadySince<300)return false;reactor.azsMode="WORK";reactor.azsChangedAt=seconds;(reactor.pendingOrders||[]).forEach(o=>{if(o.type==="AZS_WORK"&&o.status==="pending"){o.status="completed";o.completedAt=seconds;}});if(reactor.alarm==="warning"){reactor.alarm="none";stopAlarmLayer("warning")}addEvent("ИИ смены исполнил распоряжение начальника: игровой статус АЗС изменён на «РАБОТА».");updateReactorUI();notifyNPCEvent("Игровой статус АЗС изменён на «РАБОТА» по распоряжению начальника смены. Сотрудники подтверждают получение информации; не описывайте технические процедуры.");return true;}
 function triggerAZ3(){if(reactor.az5)return;reactor.alarm="az3";reactor.target=Math.max(0,reactor.power*.65);addEvent("СЦЕНАРНОЕ СОБЫТИЕ АЗ-3: зарегистрировано предупредительное снижение игрового задания мощности.");playAlarm("az3");updateReactorUI();notifyNPCEvent("Сработала защита АЗ-3. Мощность снижается; персонал докладывает о сигнале и текущих показаниях.");}
 function triggerAZ5(){if(reactor.az5)return;reactor.az5=true;reactor.az5At=seconds;reactor.az5PowerAtTrip=Math.max(0,reactor.power||0);reactor.powerRampRate=-Math.max(Math.abs(reactor.powerRampRate||0),.08);reactor.az5Status="ЗАРЕГИСТРИРОВАНО";(reactor.pendingOrders||[]).forEach(o=>{if(o.type==="AZS_WORK"&&o.status==="pending"){o.status="blocked";o.blockedAt=seconds;o.blockReason="АЗ-5 уже активирована";}});reactor.azsReadySince=null;reactor.azsReviewAt=0;reactor.alarm="az5";reactor.target=0;reactor.eventNote="АЗ-5 зарегистрирована. Мощность начала снижаться; остаточное тепловыделение сохраняется.";addEvent("СРАБОТАЛА АЗ-5: команда зарегистрирована. Задание мощности заблокировано на нуле; мощность начала снижаться.");if(alarmSymphonyActive)addEmergencyAlarmLayer("az5",180);else playAlarm("az5");updateReactorUI();notifyNPCEvent("Зарегистрирована команда АЗ-5. Мощность снижается; наблюдайте за показаниями приборов и докладывайте только подтверждённые сведения.");}
 function audio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!audioContext)audioContext=new C();if(audioContext.state==="suspended")audioContext.resume().catch(e=>console.warn("Audio resume blocked",e));return audioContext} function unlockAlarmAudio(){const ctx=audio();if(ctx&&ctx.state==="suspended")ctx.resume().catch(e=>console.warn("Audio unlock failed",e));} document.addEventListener("pointerdown",unlockAlarmAudio,{capture:true,once:true});document.addEventListener("keydown",unlockAlarmAudio,{capture:true,once:true});
 function stopHum(){if(!humNodes)return;humNodes.forEach(n=>{try{n.stop?.()}catch{}try{n.disconnect()}catch{}});humNodes=null;humEnabled=false;updateReactorUI()}
 function toggleHum(){if(humEnabled){stopHum();addEvent("Фоновый гул БЩУ выключен.");return}const ctx=audio();if(!ctx)return;const master=ctx.createGain();master.gain.value=.14;master.connect(ctx.destination);const o1=ctx.createOscillator(),o2=ctx.createOscillator(),filter=ctx.createBiquadFilter(),g1=ctx.createGain(),g2=ctx.createGain();o1.frequency.value=50;o2.frequency.value=100;filter.type="lowpass";filter.frequency.value=180;g1.gain.value=.45;g2.gain.value=.12;o1.connect(g1).connect(filter);o2.connect(g2).connect(filter);filter.connect(master);const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.12;const noise=ctx.createBufferSource(),nf=ctx.createBiquadFilter(),ng=ctx.createGain();noise.buffer=buf;noise.loop=true;nf.type="lowpass";nf.frequency.value=260;ng.gain.value=.12;noise.connect(nf).connect(ng).connect(master);o1.start();o2.start();noise.start();humNodes=[o1,o2,noise,master];humEnabled=true;updateReactorUI();addEvent("Фоновый низкочастотный гул БЩУ включён.");}
-var alarmLayerTimers=[];var alarmSymphonyActive=false;
-function stopAlarmSound(){alarmLayerTimers.forEach(id=>clearTimeout(id));alarmLayerTimers=[];if(alarmTimer){clearTimeout(alarmTimer);alarmTimer=null}alarmNodes.forEach(n=>{try{n.stop?.()}catch{}try{n.disconnect()}catch{}});alarmNodes=[];alarmSymphonyActive=false}
-function tone(freq,duration,gain){const ctx=audio();if(!ctx||!alarmEnabled)return;const o=ctx.createOscillator(),sub=ctx.createOscillator(),g=ctx.createGain(),sg=ctx.createGain(),filter=ctx.createBiquadFilter();o.type="triangle";o.frequency.value=freq;sub.type="sine";sub.frequency.value=Math.max(65,freq*.5);filter.type="lowpass";filter.frequency.value=520;g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(gain,ctx.currentTime+.08);g.gain.setValueAtTime(gain,ctx.currentTime+duration/1000-.10);g.gain.linearRampToValueAtTime(0,ctx.currentTime+duration/1000);sg.gain.value=gain*.34;o.connect(filter).connect(g).connect(ctx.destination);sub.connect(sg).connect(ctx.destination);o.start();sub.start();o.stop(ctx.currentTime+duration/1000+.03);sub.stop(ctx.currentTime+duration/1000+.03);alarmNodes.push(o,sub,g,sg,filter);setTimeout(()=>{alarmNodes=alarmNodes.filter(n=>![o,sub,g,sg,filter].includes(n))},duration+100)}
+var alarmLayerTimers=[];var alarmSymphonyActive=false;var activeAlarmKinds=new Set();
+function stopAlarmLayer(kind){
+ const key=String(kind||"warning");
+ if(!activeAlarmKinds.has(key))return;
+ activeAlarmKinds.delete(key);
+ const ids=alarmLayerTimers.filter(x=>x.kind===key);
+ ids.forEach(x=>clearTimeout(x.id));
+ alarmLayerTimers=alarmLayerTimers.filter(x=>x.kind!==key);
+}
+function stopAlarmSound(){
+ alarmLayerTimers.forEach(x=>clearTimeout(x.id));alarmLayerTimers=[];
+ if(alarmTimer){clearTimeout(alarmTimer);alarmTimer=null}
+ alarmNodes.forEach(n=>{try{n.stop?.()}catch{}try{n.disconnect()}catch{}});
+ alarmNodes=[];activeAlarmKinds.clear();alarmSymphonyActive=false;
+}
+function tone(freq,duration,gain){
+ const ctx=audio();if(!ctx||!alarmEnabled||!freq)return;
+ const t=ctx.currentTime,span=Math.max(.12,duration/1000),level=Math.min(.16,Math.max(.012,gain||.08));
+ const make=(type,startFreq,endFreq,volume,detune=0)=>{
+  const osc=ctx.createOscillator(),amp=ctx.createGain(),filter=ctx.createBiquadFilter();
+  osc.type=type;osc.frequency.setValueAtTime(startFreq,t);if(endFreq!==startFreq)osc.frequency.exponentialRampToValueAtTime(Math.max(35,endFreq),t+span*.72);
+  osc.detune.value=detune;filter.type="lowpass";filter.frequency.setValueAtTime(type==="sine"?420:1150,t);
+  amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(volume,t+.035);amp.gain.setValueAtTime(volume,t+span*.62);amp.gain.exponentialRampToValueAtTime(.0001,t+span);
+  osc.connect(filter).connect(amp).connect(ctx.destination);osc.start(t);osc.stop(t+span+.025);
+  alarmNodes.push(osc,amp,filter);
+  osc.onended=()=>{try{osc.disconnect();amp.disconnect();filter.disconnect()}catch{}alarmNodes=alarmNodes.filter(n=>n!==osc&&n!==amp&&n!==filter)};
+ };
+ make("triangle",freq,freq*.94,level*.68);
+ make("sine",Math.max(55,freq*.5),Math.max(48,freq*.46),level*.58);
+ make("sawtooth",freq*1.5,freq*1.38,level*.13);
+}
 const alarmPatterns={
- warning:[{f:390,d:420,g:.15},{f:0,d:520}],
- az3:[{f:285,d:520,g:.19},{f:0,d:260},{f:285,d:520,g:.19},{f:0,d:1050}],
- az5:[{f:145,d:760,g:.24},{f:0,d:160},{f:180,d:760,g:.24},{f:0,d:160},{f:145,d:760,g:.24},{f:0,d:850}],
- turbine:[{f:610,d:170,g:.15},{f:820,d:170,g:.16},{f:610,d:170,g:.15},{f:0,d:420}],
- gcn:[{f:245,d:260,g:.16},{f:0,d:110},{f:245,d:260,g:.16},{f:0,d:720}],
- pump:[{f:330,d:180,g:.14},{f:0,d:120},{f:330,d:180,g:.14},{f:0,d:760}],
- power:[{f:520,d:240,g:.16},{f:360,d:240,g:.16},{f:240,d:420,g:.18},{f:0,d:500}],
- fire:[{f:760,d:140,g:.15},{f:0,d:90},{f:760,d:140,g:.15},{f:0,d:90},{f:760,d:140,g:.15},{f:0,d:620}],
- mechanical:[{f:470,d:120,g:.14},{f:0,d:80},{f:590,d:120,g:.15},{f:0,d:80},{f:470,d:260,g:.15},{f:0,d:700}],
- comms:[{f:880,d:100,g:.12},{f:0,d:100},{f:880,d:100,g:.12},{f:0,d:900}]
+ warning:[{f:310,d:560,g:.105},{f:0,d:180},{f:310,d:560,g:.105},{f:0,d:720}],
+ az3:[{f:245,d:680,g:.12},{f:0,d:180},{f:245,d:680,g:.12},{f:0,d:180},{f:245,d:680,g:.12},{f:0,d:900}],
+ az5:[{f:118,d:920,g:.15},{f:0,d:120},{f:142,d:920,g:.15},{f:0,d:120},{f:118,d:920,g:.15},{f:0,d:620}],
+ turbine:[{f:470,d:190,g:.095},{f:650,d:190,g:.105},{f:790,d:250,g:.105},{f:0,d:110},{f:650,d:190,g:.10},{f:0,d:440}],
+ gcn:[{f:205,d:380,g:.11},{f:0,d:100},{f:205,d:380,g:.11},{f:0,d:100},{f:270,d:220,g:.09},{f:0,d:660}],
+ pump:[{f:350,d:150,g:.09},{f:0,d:90},{f:350,d:150,g:.09},{f:0,d:260},{f:350,d:150,g:.09},{f:0,d:720}],
+ power:[{f:440,d:320,g:.11},{f:330,d:320,g:.11},{f:220,d:520,g:.12},{f:0,d:260}],
+ fire:[{f:620,d:160,g:.09},{f:0,d:80},{f:620,d:160,g:.09},{f:0,d:80},{f:740,d:260,g:.10},{f:0,d:460}],
+ mechanical:[{f:390,d:130,g:.085},{f:0,d:90},{f:520,d:180,g:.09},{f:0,d:90},{f:330,d:280,g:.095},{f:0,d:560}],
+ comms:[{f:690,d:120,g:.075},{f:0,d:110},{f:690,d:120,g:.075},{f:0,d:820}]
 };
-function startAlarmLayer(kind,delay=0){if(!alarmEnabled)return;const p=alarmPatterns[kind]||alarmPatterns.warning;let count=0;const schedule=ms=>{const id=setTimeout(()=>{alarmLayerTimers=alarmLayerTimers.filter(x=>x!==id);tick()},ms);alarmLayerTimers.push(id)};const tick=()=>{if(!alarmEnabled)return;const step=p[count%p.length];if(step.f)tone(step.f,step.d,step.g);count++;schedule(step.d)};schedule(delay)}
-function playAlarm(kind){if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;alarmAcknowledged=false;stopAlarmSound();startAlarmLayer(kind)}
+function startAlarmLayer(kind,delay=0){
+ if(!alarmEnabled)return;
+ const key=String(kind||"warning");if(activeAlarmKinds.has(key))return;
+ const p=alarmPatterns[key]||alarmPatterns.warning;activeAlarmKinds.add(key);let count=0;
+ const schedule=ms=>{const item={kind:key,id:null};item.id=setTimeout(()=>{alarmLayerTimers=alarmLayerTimers.filter(x=>x!==item);tick()},ms);alarmLayerTimers.push(item)};
+ const tick=()=>{if(!alarmEnabled||!activeAlarmKinds.has(key))return;const step=p[count%p.length];if(step.f)tone(step.f,step.d,step.g);count++;schedule(step.d)};
+ schedule(Math.max(0,delay));
+}
+function playAlarm(kind){
+ if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;
+ alarmAcknowledged=false;startAlarmLayer(kind);
+}
 function addEmergencyAlarmLayer(kind,delay=0){if(!alarmEnabled)return;startAlarmLayer(kind,delay)}
-function playEmergencySymphony(reason="аварийное событие"){if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;alarmAcknowledged=false;stopAlarmSound();alarmSymphonyActive=true;addEmergencyAlarmLayer("mechanical",0);addEmergencyAlarmLayer("turbine",360);addEmergencyAlarmLayer("power",760);addEmergencyAlarmLayer("fire",1180);addEmergencyAlarmLayer("warning",1640);if(reactor.az5)addEmergencyAlarmLayer("az5",2100);addEvent("ЗВУКОВАЯ КАРТИНА АВАРИИ: включено многослойное оповещение ("+reason+"). Сигналы разных систем звучат одновременно.");}
+function playEmergencySymphony(reason="аварийное событие"){
+ if(!alarmEnabled)return;const ctx=audio();if(!ctx)return;
+ alarmAcknowledged=false;alarmSymphonyActive=true;
+ addEmergencyAlarmLayer("mechanical",0);addEmergencyAlarmLayer("turbine",260);
+ addEmergencyAlarmLayer("power",620);addEmergencyAlarmLayer("fire",980);
+ addEmergencyAlarmLayer("warning",1320);
+ if(reactor.az5)addEmergencyAlarmLayer("az5",1680);
+ addEvent("ЗВУКОВАЯ КАРТИНА АВАРИИ: новые сигналы добавлены к уже звучащим тревогам ("+reason+").");
+}
 function toggleAlarm(){alarmEnabled=!alarmEnabled;if(!alarmEnabled)stopAlarmSound();else if(reactor.alarm!=="none"&&!alarmAcknowledged)playAlarm(reactor.alarm);updateReactorUI()}
 function acknowledgeAlarm(){alarmAcknowledged=true;stopAlarmSound();if(reactor.alarm!=="none")addEvent("Звуковая сигнализация квитирована; запись и статус события сохранены.")}
 function saveCampaign(){if(!profile||!campaignId)return;const slot=$("saveSlotSelect").value||"1";const data={version:6,careerRoster,staffRelations,shiftCount,shiftElapsed,shiftStartSeconds,lastShiftReport,nextShiftPlan,careerCalls,careerTalks,phoneHistories,bshuVisitors,title:"Смена · "+campaignDate().toLocaleDateString("ru-RU",{timeZone:"UTC"})+" · "+gameStamp(),savedAt:new Date().toISOString(),profile,baseDate,seconds,speed,reactor,campaignId,aiHistory,campaignEvents};localStorage.setItem("atomkaSave_"+slot,JSON.stringify(data));addEvent("Кампания сохранена в слот "+slot+".");renderSaveSlots();$("saveGameBtn").textContent="СОХРАНЕНО ✓";setTimeout(()=>$("saveGameBtn").textContent="СОХРАНИТЬ",1200)}
