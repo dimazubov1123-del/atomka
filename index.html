@@ -956,7 +956,7 @@ async function loadAccountCareer(){staffRelations={};staffPersonalStories={};
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(d.error||"Не удалось загрузить кадровое досье аккаунта.");
   if(d.career&&Array.isArray(d.career.careerRoster)){
-   const saved=d.career;careerRoster=saved.careerRoster;staffRelations=saved.staffRelations||{};staffPersonalStories=saved.staffPersonalStories||{};shiftCount=Number(saved.shiftCount)||0;shiftElapsed=Number(saved.shiftElapsed)||0;shiftStartSeconds=Number(saved.shiftStartSeconds)||seconds;lastShiftReport=saved.lastShiftReport||null;nextShiftPlan=saved.nextShiftPlan||"Ожидается постановка задач руководством станции.";careerCalls=Array.isArray(saved.careerCalls)?saved.careerCalls:[];careerTalks=saved.careerTalks||{};
+   const saved=d.career;careerRoster=saved.careerRoster;staffRelations=saved.staffRelations||{};staffPersonalStories=saved.staffPersonalStories||{};pripyatState=saved.pripyatState||pripyatState;shiftCount=Number(saved.shiftCount)||0;shiftElapsed=Number(saved.shiftElapsed)||0;shiftStartSeconds=Number(saved.shiftStartSeconds)||seconds;lastShiftReport=saved.lastShiftReport||null;nextShiftPlan=saved.nextShiftPlan||"Ожидается постановка задач руководством станции.";careerCalls=Array.isArray(saved.careerCalls)?saved.careerCalls:[];careerTalks=saved.careerTalks||{};
    careerRoster.forEach(p=>{if(p.npcIndex!=null&&npcProfiles[p.npcIndex])npcProfiles[p.npcIndex][4]=p.status||"reserve"});
    restoreHiredStaff();return;
   }
@@ -965,7 +965,7 @@ async function loadAccountCareer(){staffRelations={};staffPersonalStories={};
   let previous=null;const keys=["atomkaAutosave","atomkaSave_1","atomkaSave_2","atomkaSave_3","atomkaSave_4","atomkaSave_5"];
   for(const key of keys){try{const candidate=JSON.parse(localStorage.getItem(key)||"null");if(candidate&&Array.isArray(candidate.careerRoster)&&(!previous||String(candidate.savedAt||"")>String(previous.savedAt||"")))previous=candidate}catch{}}
   if(previous){
-   careerRoster=previous.careerRoster;staffRelations=previous.staffRelations||{};staffPersonalStories=previous.staffPersonalStories||{};shiftCount=Number(previous.shiftCount)||0;shiftElapsed=Number(previous.shiftElapsed)||0;shiftStartSeconds=Number(previous.shiftStartSeconds)||seconds;lastShiftReport=previous.lastShiftReport||null;nextShiftPlan=previous.nextShiftPlan||nextShiftPlan;careerCalls=previous.careerCalls||[];careerTalks=previous.careerTalks||{};
+   careerRoster=previous.careerRoster;staffRelations=previous.staffRelations||{};staffPersonalStories=previous.staffPersonalStories||{};pripyatState=previous.pripyatState||pripyatState;shiftCount=Number(previous.shiftCount)||0;shiftElapsed=Number(previous.shiftElapsed)||0;shiftStartSeconds=Number(previous.shiftStartSeconds)||seconds;lastShiftReport=previous.lastShiftReport||null;nextShiftPlan=previous.nextShiftPlan||nextShiftPlan;careerCalls=previous.careerCalls||[];careerTalks=previous.careerTalks||{};
    careerRoster.forEach(p=>{if(p.npcIndex!=null&&npcProfiles[p.npcIndex])npcProfiles[p.npcIndex][4]=p.status||"reserve"});
    restoreHiredStaff();
   }else{
