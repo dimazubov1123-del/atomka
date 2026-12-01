@@ -367,7 +367,7 @@ function finishShift(){
 function startNextShift(){
  if(!careerRoster.some(p=>p.status==="active")){alert("Сначала изучите личные дела кандидатов и зачислите сотрудников в состав оперативной смены.");return}
  const isFirst=firstShiftPending;firstShiftPending=false;
- if(!isFirst){const current=campaignDate();const anchor=new Date(Date.UTC(1984,9,15));let day=Math.floor((current-anchor)/86400000);let nextDay=Math.max(0,day+1);while(nextDay%3!==0)nextDay++;seconds=Date.UTC(1984,9,15)/1000+nextDay*86400;shiftElapsed=0;shiftStartSeconds=seconds;reactor.nextEventAt=seconds+10800+Math.random()*10800;}
+ if(!isFirst){const current=campaignDate();const anchor=new Date(Date.UTC(1984,9,15));let day=Math.floor((current-anchor)/86400000);let nextDay=Math.max(0,day+1);while(nextDay%3!==0)nextDay++;seconds=nextDay*86400;shiftElapsed=0;shiftStartSeconds=seconds;reactor.nextEventAt=seconds+10800+Math.random()*10800;}
  $("careerScreen").classList.add("hidden");$("game").classList.remove("hidden");$("feed").replaceChildren();$("chatLog").replaceChildren();running=true;startStationEventSync();setSpeed(1);renderClock();renderShiftStaff();addEvent((isFirst?"Начало кампании. ":"")+"Заступление на смену №"+(shiftCount+1)+". Время начала: "+gameStamp()+".");if(nextShiftPlan)addEvent("План смены: "+nextShiftPlan);initializeAI();if(timer)clearInterval(timer);timer=setInterval(tick,1000);saveCareerState();window.scrollTo(0,0);
 }
 function addCareerLog(line){careerCalls.push(line);if(careerCalls.length>40)careerCalls=careerCalls.slice(-40);renderCareer()}
