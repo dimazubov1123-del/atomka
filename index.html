@@ -309,17 +309,52 @@ function addPripyatEvent(title,description,options={}){if(!pripyatState)pripyatS
 
 function simulatePripyatCitizenCall(){const citizens=[{name:"Нина Павловна Крылова",address:"улица Курчатова, дом 8, квартира 24"},{name:"Виктор Иванович Мельник",address:"улица Ленина, дом 12, квартира 17"},{name:"Галина Сергеевна Бондаренко",address:"улица Строителей, дом 4, квартира 31"},{name:"Алексей Петрович Савченко",address:"улица Спортивная, дом 6, квартира 9"},{name:"Мария Андреевна Коваль",address:"проспект Энтузиастов, дом 3, квартира 42"}];const citizen=citizens[Math.floor(Math.random()*citizens.length)];const issue=Math.random();let reason="",route="LOCAL";if(issue<.42){reason="В квартире пропал свет, в соседних квартирах подъезда электричество есть. Житель просит проверить возможную неисправность внутридомовой сети.";route="LOCAL"}else if(issue<.78){reason="Житель сообщает, что электричество пропало в нескольких домах на одной улице. Диспетчер РЭС принимает заявку и проверяет районную сеть.";route="RES"}else{reason="Житель сообщает о кратковременном отключении и повторном появлении напряжения сразу в нескольких кварталах. Диспетчер РЭС не подтверждает причину и запрашивает сведения о состоянии внешнего питания.";route="STATION"}const title="Звонок жителя в Припятскую РЭС";const detail=citizen.name+" ("+citizen.address+") сообщает: «"+reason+"»";if(route==="STATION"){const transferReason="Диспетчер РЭС: "+detail+" Первичная проверка на стороне городской сети не дала однозначного ответа. Просим БЩУ уточнить, поступали ли сообщения о нарушениях, способных повлиять на электроснабжение города. Это запрос информации, а не утверждение о неисправности на ЧАЭС.";addPripyatEvent(title,"РЭС приняла обращение и после первичной проверки решила запросить информацию у ЧАЭС. "+detail,{status:"Проверяется обращение по электроснабжению",services:"Припятская РЭС уточняет источник перебоя"});pripyatState.pendingTransfer={reason:transferReason,citizen};addEvent("РЭС зарегистрировала обращение и подготовила перевод звонка на БЩУ.");}else{const response=route==="LOCAL"?"Диспетчер РЭС объяснил, что обращение сначала проверит жилищная/домовая служба; оснований соединять жителя с ЧАЭС пока нет.":"Диспетчер РЭС зарегистрировал районную заявку и направил её дежурной бригаде для проверки городской сети. На БЩУ звонок не переводился.";addPripyatEvent(title,detail+" "+response,{services:"Припятская РЭС принимает и проверяет заявки"});}saveCareerState()}
 
-function advancePripyatLife(){if(!running)return;if(!pripyatState.nextEventAt)pripyatState.nextEventAt=seconds+4200+Math.random()*5400;if(seconds<pripyatState.nextEventAt)return;pripyatState.nextEventAt=seconds+5400+Math.random()*9000;if(Math.random()>.72)return;const events=[
-{title:"Звонок жителя в Припятскую РЭС",citizenCall:true},
-{title:"Работа городского транспорта",text:"Диспетчерская сообщает о задержке одного из автобусных рейсов. Причина — обычная дорожная ситуация; городские службы решают вопрос с расписанием.",status:"Повседневная жизнь"},
-{title:"Заявка жилищной службы",text:"В жилищную контору поступила заявка жильцов на осмотр отопления в подъезде. Заявка передана коммунальной бригаде.",services:"Коммунальные службы работают"},
-{title:"Обращение в городскую поликлинику",text:"В регистратуру поступило несколько обычных обращений по записи на приём. Медицинская служба работает в штатном режиме.",services:"Медицинские учреждения работают"},
-{title:"Сообщение от дежурной части",text:"Милиция сообщает о бытовом происшествии на одной из улиц. Наряд направлен на место; связи с работой станции нет.",phone:"room_militia"},
-{title:"Городская радиотрансляция",text:"По городской сети продолжают передавать обычные объявления: расписание мероприятий, коммунальные сообщения и напоминания для жителей."},
-{title:"Обращение в горисполком",text:"Житель оставил обращение по вопросу благоустройства двора. Дежурный зарегистрировал его для передачи профильному отделу.",phone:"room_city_committee"},
-{title:"Вечерняя жизнь города",text:"На улицах возвращаются домой работники предприятий, возле магазинов и остановок обычное движение. Никаких чрезвычайных сообщений не поступало."},
-{title:"Коммунальная бригада на заявке",text:"Диспетчер коммунальной службы доложил, что бригада выехала на плановый осмотр участка теплосети. Работы не связаны с ЧАЭС.",services:"Коммунальные службы работают"}
-];const e=events[Math.floor(Math.random()*events.length)];if(e.citizenCall){simulatePripyatCitizenCall();return}addPripyatEvent(e.title,e.text,{status:e.status,services:e.services,phone:e.phone});if(pripyatState.events.length>1&&Math.random()<.25)pripyatState.status="Повседневная жизнь";saveCareerState()}
+function advancePripyatLife(){
+ if(!running)return;
+ if(!pripyatState.nextEventAt)pripyatState.nextEventAt=seconds+4200+Math.random()*5400;
+ if(seconds<pripyatState.nextEventAt)return;
+ pripyatState.nextEventAt=seconds+5400+Math.random()*9000;
+ if(Math.random()>.72)return;
+ const hour=Math.floor((seconds%86400)/3600);
+ const period=(hour>=6&&hour<9)?"MORNING":(hour>=9&&hour<17)?"DAY":(hour>=17&&hour<22)?"EVENING":"NIGHT";
+ const events={
+ MORNING:[
+  {title:"Утренний городской транспорт",text:"На остановках собираются жители, направляющиеся на работу и учёбу. Автобусы следуют по обычному расписанию.",status:"Утренний час пик",services:"Городской транспорт работает"},
+  {title:"Начало рабочего дня",text:"Городские учреждения, магазины и предприятия начинают обычную дневную работу. На улицах становится заметно оживлённее."},
+  {title:"Звонок жителя в Припятскую РЭС",citizenCall:true},
+  {title:"Утренняя уборка улиц",text:"Коммунальная служба проводит плановую уборку тротуаров и остановок.",services:"Коммунальные службы работают"}
+ ],
+ DAY:[
+  {title:"Работа городского транспорта",text:"Диспетчерская сообщает об обычном движении автобусов. На отдельных остановках пассажиры ожидают рейсы.",status:"Повседневная жизнь"},
+  {title:"Заявка жилищной службы",text:"В жилищную контору поступила заявка жильцов на осмотр отопления в подъезде. Заявка передана коммунальной бригаде.",services:"Коммунальные службы работают"},
+  {title:"Обращение в городскую поликлинику",text:"В регистратуру поступили обычные обращения по записи на приём. Медицинская служба работает в штатном режиме.",services:"Медицинские учреждения работают"},
+  {title:"Сообщение от дежурной части",text:"Милиция сообщает о бытовом происшествии на одной из улиц. Наряд направлен на место; связи с работой станции нет.",phone:"room_militia"},
+  {title:"Обращение в горисполком",text:"Житель оставил обращение по вопросу благоустройства двора. Дежурный зарегистрировал его для передачи профильному отделу.",phone:"room_city_committee"},
+  {title:"Звонок жителя в Припятскую РЭС",citizenCall:true},
+  {title:"Коммунальная бригада на заявке",text:"Диспетчер коммунальной службы доложил, что бригада выехала на плановый осмотр участка теплосети. Работы не связаны с ЧАЭС.",services:"Коммунальные службы работают"}
+ ],
+ EVENING:[
+  {title:"Возвращение с работы",text:"После окончания дневных смен жители возвращаются домой. На остановках и возле продовольственных магазинов становится оживлённее.",status:"Вечерняя жизнь города",services:"Городской транспорт работает"},
+  {title:"Вечерняя торговля",text:"Магазины обслуживают жителей после рабочего дня. У остановок сохраняется обычное движение пассажиров."},
+  {title:"Городская радиотрансляция",text:"По городской сети передают вечерние объявления и программу местного радио."},
+  {title:"Звонок жителя в Припятскую РЭС",citizenCall:true},
+  {title:"Вечерний обход милиции",text:"Дежурный наряд сообщает об обычном обходе жилых кварталов. Замечаний, связанных со станцией, нет.",phone:"room_militia"}
+ ],
+ NIGHT:[
+  {title:"Ночная Припять",text:"На улицах тихо. Изредка проходят поздние прохожие, у жилых домов горят окна; основной городской поток давно разошёлся по домам.",status:"Ночной режим города",services:"Дежурные городские службы"},
+  {title:"Ночная смена предприятий",text:"На предприятиях и объектах, работающих круглосуточно, продолжаются ночные смены. Сотрудники заступили на посты или несут дежурство.",status:"Ночная работа предприятий"},
+  {title:"Дежурный транспорт",text:"На улицах редкое движение. Проходят отдельные служебные автобусы и транспорт работников ночных смен; обычного вечернего потока уже нет.",services:"Дежурный транспорт"},
+  {title:"Сообщение городской дежурной службы",text:"Дежурный сообщает, что городские службы работают в штатном ночном режиме. Срочных обращений нет."},
+  {title:"Звонок жителя в Припятскую РЭС",citizenCall:true},
+  {title:"Ночной обход милиции",text:"Дежурный наряд продолжает обход жилых кварталов. Обстановка спокойная, происшествий не отмечено.",phone:"room_militia"}
+ ]
+ };
+ const pool=events[period],e=pool[Math.floor(Math.random()*pool.length)];
+ if(e.citizenCall){simulatePripyatCitizenCall();return}
+ addPripyatEvent(e.title,e.text,{status:e.status,services:e.services,phone:e.phone});
+ if(pripyatState.events.length>1&&Math.random()<.25)pripyatState.status=period==="NIGHT"?"Ночной режим города":"Повседневная жизнь";
+ saveCareerState()
+}
 
 function tick(){if(!running)return;seconds+=speed*1.8;shiftElapsed+=speed*1.8;advanceReactor(speed*1.8);checkDeferredOrders();advanceRandomEvents();advanceStationLifeEvents();advancePripyatLife();advanceStaffPersonalStories();renderClock();renderPripyatPanel();maybeScheduleIncomingPhone();const minute=Math.floor(seconds/60);if(minute!==lastAutoSaveMinute){lastAutoSaveMinute=minute;if(profile&&campaignId)localStorage.setItem('atomkaAutosave',JSON.stringify({profile,baseDate,seconds,speed,reactor,campaignId,aiHistory,campaignEvents,careerRoster,staffRelations,staffPersonalStories,calendarPlans,pripyatState,shiftCount,shiftElapsed,shiftStartSeconds,lastShiftReport,nextShiftPlan,careerCalls,careerTalks,savedAt:new Date().toISOString()}));}}
 function setSpeed(n){speed=n;document.querySelectorAll('.speed').forEach(b=>b.classList.toggle('active',Number(b.dataset.speed)===n));$('speedLabel').textContent='Скорость: '+n+'× · игровое время ×'+(n*1.8).toFixed(1)}
