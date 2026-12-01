@@ -36,6 +36,33 @@
 @media(max-width:760px){.admin-grid{grid-template-columns:1fr}.admin-shell{margin:2vh 10px;padding:14px}.admin-player{grid-template-columns:1fr}.admin-head h1{font-size:23px}}
 
 .pripyat-panel{margin:16px 0;padding:18px;border:1px solid #536a64;border-radius:8px;background:linear-gradient(145deg,#1d302d,#121d1b)}.pripyat-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.pripyat-head h3{margin:0;color:#a9c8b7;font:20px Georgia,serif;letter-spacing:.08em}.pripyat-head p{margin:5px 0 14px;color:#a5b8ae;font-size:12px;max-width:760px}.pripyat-date{color:#c7ae70;font:12px "Courier New",monospace}.pripyat-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pripyat-stats>div{background:#101b19;border:1px solid #344a43;padding:11px;border-radius:5px}.pripyat-stats small{display:block;color:#8fa69a;font-size:11px}.pripyat-stats strong{display:block;margin-top:3px;color:#d9e3d9;font-size:13px}.pripyat-events{margin-top:12px;display:grid;gap:7px;max-height:230px;overflow:auto}.pripyat-event{padding:9px 11px;background:#14221f;border-left:3px solid #789987;border-radius:3px}.pripyat-event time{color:#c7ae70;font:11px "Courier New",monospace;margin-right:9px}.pripyat-event strong{color:#d5e4d9;font-size:12px}.pripyat-event p{margin:3px 0 0;color:#a8b8ae;font-size:12px}.pripyat-empty{color:#91a69b;font-size:12px;padding:12px}@media(max-width:650px){.pripyat-stats{grid-template-columns:1fr}}
+
+/* Страница показаний реакторной модели */
+.indications-open{border-color:#a68e58!important;color:#e6d5a6!important}
+.indications-overlay{position:fixed;inset:0;z-index:9500;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#24382c,#0b120e 68%);padding:22px}
+.indications-overlay[hidden]{display:none}
+.indications-shell{max-width:1180px;margin:0 auto}
+.indications-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid #6c704f;padding:8px 0 16px;margin-bottom:16px}
+.indications-head h2{margin:0;color:#e0cc96;font:26px Georgia,serif}
+.indications-head p{margin:5px 0 0;color:#aab8a7;font-size:12px}
+.indications-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.indications-stat{background:#111c16;border:1px solid #435749;border-radius:6px;padding:13px}
+.indications-stat small{display:block;color:#a9b7a5;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.indications-stat strong{display:block;color:#e3dfc9;font:21px 'Courier New',monospace;margin-top:5px}
+.indications-panel{background:linear-gradient(145deg,#1b2b21,#101912);border:1px solid #465b4b;border-radius:7px;padding:17px;margin:12px 0}
+.indications-panel h3{margin:0 0 12px;color:#d6c18a;font:19px Georgia,serif}
+.rod-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.rod-card{background:#0d1711;border:1px solid #3c5042;border-radius:5px;padding:10px}
+.rod-card strong{display:flex;justify-content:space-between;gap:6px;color:#e1e4d7;font-size:12px}
+.rod-track{height:94px;width:20px;margin:10px auto 8px;border:1px solid #657363;border-radius:3px;background:linear-gradient(to bottom,#26382d,#101a14);position:relative;overflow:hidden}
+.rod-fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#c9b276,#718e6d);transition:height .8s ease}
+.rod-card small{display:block;text-align:center;color:#aab7a7;font-size:10px}
+.indications-note{color:#aab7a7;font-size:11px;line-height:1.5;margin:10px 0 0}
+.channel-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.channel-item{display:flex;justify-content:space-between;gap:8px;padding:9px;background:#0d1711;border:1px solid #394d3f;border-radius:4px;font-size:11px}
+.channel-item span:last-child{color:#9fc394;font-weight:700}
+.channel-item.bad{border-color:#a65e54}.channel-item.bad span:last-child{color:#e6a49a}
+@media(max-width:700px){.indications-overlay{padding:12px}.indications-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rod-grid,.channel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body><main class="auth-shell" id="authScreen">
 <div class="auth-brand">ЧЕРНОБЫЛЬСКАЯ АЭС · ЕДИНАЯ СИСТЕМА</div><h1>ВХОД В ATOMKA</h1><p class="auth-sub">Для участия в общей кампании создайте личный аккаунт или войдите в существующий. Назначение на энергоблок и должность выполняет администрация.</p>
@@ -103,8 +130,8 @@
 </main>
 <main class="shell hidden" id="game">
 <div class="gamehead"><div><div class="eyebrow" id="gameUnitLabel">ЧЕРНОБЫЛЬСКАЯ АЭС · БЛОК №3</div><h1>ОПЕРАТИВНАЯ ДИСПЕТЧЕРСКАЯ</h1><div id="playerLine" class="date"></div></div><div class="clockbox"><div><div class="status" id="runStatus">● LIVE</div><div class="clock" id="clock">08:00:00</div><div class="date" id="gameDate">1 декабря 1984</div></div></div></div>
-<div class="toolbar"><button class="toolbtn pause" id="pause">Ⅱ PAUSE</button><button class="toolbtn active speed" data-speed="1">1×</button><button class="toolbtn speed" data-speed="2">2×</button><button class="toolbtn speed" data-speed="5">5×</button><button class="toolbtn speed" data-speed="10">10×</button><button class="secondary" id="back">Вернуться к настройкам</button><span class="date" id="speedLabel">Скорость: 1×</span><button class="toolbtn" id="humToggle">♫ ГУЛ БЩУ: ВЫКЛ</button><button class="toolbtn" id="alarmToggle">СИГНАЛЫ: ВКЛ</button><select class="slot-select" id="saveSlotSelect" aria-label="Слот сохранения"><option value="1">Слот 1</option><option value="2">Слот 2</option><option value="3">Слот 3</option><option value="4">Слот 4</option><option value="5">Слот 5</option></select><button class="toolbtn" id="saveGameBtn">СОХРАНИТЬ</button><button class="toolbtn" id="endShiftBtn">ЗАКОНЧИТЬ СМЕНУ</button></div>
-<div class="station-incident-banner" id="stationIncidentBanner" role="alert"><strong id="stationIncidentTitle">ОБЩЕСТАНЦИОННОЕ ОПОВЕЩЕНИЕ</strong><span id="stationIncidentText"></span></div>
+<div class="toolbar"><button class="toolbtn pause" id="pause">Ⅱ PAUSE</button><button class="toolbtn active speed" data-speed="1">1×</button><button class="toolbtn speed" data-speed="2">2×</button><button class="toolbtn speed" data-speed="5">5×</button><button class="toolbtn speed" data-speed="10">10×</button><button class="secondary" id="back">Вернуться к настройкам</button><span class="date" id="speedLabel">Скорость: 1×</span><button class="toolbtn indications-open" id="openIndications" type="button">ПОКАЗАНИЯ ↗</button><button class="toolbtn" id="humToggle">♫ ГУЛ БЩУ: ВЫКЛ</button><button class="toolbtn" id="alarmToggle">СИГНАЛЫ: ВКЛ</button><select class="slot-select" id="saveSlotSelect" aria-label="Слот сохранения"><option value="1">Слот 1</option><option value="2">Слот 2</option><option value="3">Слот 3</option><option value="4">Слот 4</option><option value="5">Слот 5</option></select><button class="toolbtn" id="saveGameBtn">СОХРАНИТЬ</button><button class="toolbtn" id="endShiftBtn">ЗАКОНЧИТЬ СМЕНУ</button></div>
+<section class="indications-overlay" id="indicationsPage" hidden aria-label="Подробные показания реакторной модели"><div class="indications-shell"><div class="indications-head"><div><div class="console-sub">ЧАЭС · БЛОК №3 · ДОПОЛНИТЕЛЬНЫЙ ЭКРАН БЩУ</div><h2>ПОДРОБНЫЕ ПОКАЗАНИЯ</h2><p id="indicationsUpdated">Обновление вместе с игровым временем</p></div><button class="toolbtn" id="closeIndications" type="button">← НАЗАД К БЩУ</button></div><div class="indications-grid"><div class="indications-stat"><small>Мощность</small><strong id="indPower">0 МВт</strong></div><div class="indications-stat"><small>САУР · игровая модель</small><strong id="indSaur">НЕАКТИВНА</strong></div><div class="indications-stat"><small>Автоматическое регулирование</small><strong id="indAuto">ОЖИДАНИЕ</strong></div><div class="indications-stat"><small>Достоверность измерений</small><strong id="indSensors">100%</strong></div></div><div class="indications-panel"><h3>Стержневые группы · условные игровые индикаторы</h3><div class="rod-grid" id="rodGrid"></div><p class="indications-note">Отображаются 12 условных игровых групп, а не фактическое количество или реальные координаты стержней РБМК. Проценты — абстрактный ход игровой модели; индикаторы не предназначены для расчётов или управления реальным реактором.</p></div><div class="indications-panel"><h3>Состояние САУР и автоматики</h3><div class="indications-grid"><div class="indications-stat"><small>Состояние САУР</small><strong id="indSaurDetail">—</strong></div><div class="indications-stat"><small>Контур регулирования</small><strong id="indControlLoop">—</strong></div><div class="indications-stat"><small>Режим модели</small><strong id="indModelMode">—</strong></div><div class="indications-stat"><small>Состояние защит</small><strong id="indProtection">—</strong></div></div></div><div class="indications-panel"><h3>Измерительные каналы</h3><div class="channel-grid" id="indChannels"></div><p class="indications-note" id="indChannelNote">Достоверность каналов оценивается по состоянию игровой модели.</p></div></div></section><div class="station-incident-banner" id="stationIncidentBanner" role="alert"><strong id="stationIncidentTitle">ОБЩЕСТАНЦИОННОЕ ОПОВЕЩЕНИЕ</strong><span id="stationIncidentText"></span></div>
 <section class="console-panel">
 <div class="console-title"><div><div class="console-sub">БЛОЧНЫЙ ЩИТ УПРАВЛЕНИЯ</div><h2 id="consoleUnitTitle">ПАРАМЕТРЫ ЭНЕРГОБЛОКА №3</h2></div><div class="status" id="reactorStatusBadge">● ОСТАНОВЛЕН</div></div>
 <div class="instrument-grid">
@@ -459,6 +486,38 @@ let reactor={power:0,target:0,temp:20,xenon:0,azsMode:"START",az5:false,startupW
 let campaignEvents=[],pripyatState={status:"Повседневная жизнь",services:"Дежурный режим",events:[],nextEventAt:0,lastContact:""},humEnabled=false,alarmEnabled=true,alarmAcknowledged=false,audioContext=null,humNodes=null,alarmNodes=[],alarmTimer=null,lastAutoSaveMinute=-1;
 function unitState(){if(reactor.az5)return "АВАРИЙНЫЙ ОСТАНОВ";if(reactor.power<.1&&reactor.target<.1)return "ОСТАНОВЛЕН";return reactor.azsMode==="START"?"ПУСКОВОЙ РЕЖИМ":"РАБОТА"}
 function reactorContext(){const az5State=reactor.az5?"СРАБОТАЛА И ЗАФИКСИРОВАНА ("+(reactor.az5Status||"ожидает сброса")+")":"НЕ СРАБОТАЛА / ФИКСАЦИЯ СНЯТА";const azsState=reactor.azsMode==="START"?"ПУСК":"РАБОТА";const azsOrder=(reactor.pendingOrders||[]).some(o=>o.type==="AZS_WORK"&&o.status==="pending")?"есть ожидающее распоряжение о переходе АЗС в режим РАБОТА":"ожидающего распоряжения по АЗС нет";return "АКТУАЛЬНОЕ СОСТОЯНИЕ ЗАЩИТ И СИСТЕМ (это подтверждённое состояние игры, не предположение): АЗ-5: "+az5State+". АЗС: "+azsState+"; "+azsOrder+". Если АЗ-5 уже сработала, прямо признавай это в ответах, не предлагай повторное нажатие и не говори, что её нужно ещё раз включить. АЗС — отдельная система и её сценарный переход не зависит от фиксации АЗ-5. Не путай АЗ-5 и АЗС — это разные обозначения и разные состояния. Показания БЩУ: мощность блока "+reactor.power.toFixed(1)+" МВт; задание "+reactor.target.toFixed(1)+" МВт; температура "+reactor.temp.toFixed(1)+"; индекс ксенона "+reactor.xenon.toFixed(1)+"/100; остаточное тепловыделение "+Math.round(reactor.residualHeat||0)+"/100; состояние отвода тепла "+Math.round(reactor.coolingReserve??100)+"/100; достоверность измерений "+Math.round(reactor.sensorConfidence??100)+"/100; износ оборудования "+Math.round(reactor.equipmentWear||0)+"/100; обороты турбины "+Math.round(reactor.turbineRpm||0)+"; вибрация "+Math.round(reactor.turbineVibration||0)+"/100; отказавших насосов "+(reactor.failedPumps||0)+"; состояние "+unitState()+"; последнее событие: "+(reactor.eventNote||"нет")+". Отделяй показания приборов от неподтверждённых сообщений."}
+function ensureRodModel(){
+ if(!Array.isArray(reactor.rodPositions)||reactor.rodPositions.length!==12){
+  reactor.rodPositions=Array.from({length:12},(_,i)=>Math.max(18,Math.min(78,36+(i%4)*5+Math.floor(i/4)*2)));
+ }
+ reactor.rodPositions=reactor.rodPositions.map(v=>Math.max(0,Math.min(100,Number(v)||0)));
+}
+function advanceRodModel(dt){
+ ensureRodModel();
+ // Абстрактная игровая визуализация: не воспроизводит физику и реальные координаты СУЗ.
+ const demand=reactor.az5?100:Math.max(12,Math.min(82,34+(reactor.xenon||0)*.24+(reactor.target-reactor.power)*.018+(reactor.equipmentWear||0)*.05));
+ const tau=reactor.az5?8:210;
+ reactor.rodPositions=reactor.rodPositions.map((v,i)=>{
+  const offset=((i%3)-1)*2.5+Math.floor(i/4)*.7;
+  const target=Math.max(0,Math.min(100,demand+offset));
+  return Math.max(0,Math.min(100,v+(target-v)*(1-Math.exp(-Math.max(0,dt)/tau))));
+ });
+}
+function renderIndicationsPage(){
+ const page=$("indicationsPage");if(!page)return;ensureRodModel();
+ $("indPower").textContent=(Number(reactor.power)||0).toFixed(1)+" МВт";
+ const fault=reactor.sensorFaultUntil>seconds,confidence=Math.round(reactor.sensorConfidence??100);
+ const saur=reactor.az5?"НЕАКТИВНА":fault||confidence<55?"НЕИСПРАВНОСТЬ":confidence<82?"ОГРАНИЧЕНА":reactor.power>.1?"В РАБОТЕ":"ОЖИДАНИЕ";
+ const auto=reactor.az5?"ОТКЛЮЧЕНО":reactor.power<.1?"НЕАКТИВНО":fault||confidence<65?"ОГРАНИЧЕНО":Math.abs((reactor.target||0)-(reactor.power||0))<8?"УДЕРЖАНИЕ":"КОРРЕКЦИЯ";
+ $("indSaur").textContent=saur;$("indSaurDetail").textContent=saur;$("indAuto").textContent=auto;$("indControlLoop").textContent=fault?"ЧАСТЬ КАНАЛОВ НЕДОСТУПНА":confidence<82?"ОГРАНИЧЕННЫЙ РЕЖИМ":"ИГРОВАЯ МОДЕЛЬ АКТИВНА";
+ $("indSensors").textContent=confidence+"%";$("indModelMode").textContent=reactor.azsMode==="START"?"ПУСК":"РАБОТА";$("indProtection").textContent=reactor.az5?"АЗ-5 ЗАФИКСИРОВАНА":reactor.alarm==="none"?"АКТИВНЫХ СРАБАТЫВАНИЙ НЕТ":"ЕСТЬ СИГНАЛ";
+ const stamp=$("indicationsUpdated");if(stamp)stamp.textContent="Игровое время "+gameStamp()+" · обновление в реальном времени";
+ const rods=$("rodGrid");rods.replaceChildren();
+ reactor.rodPositions.forEach((v,i)=>{const card=document.createElement("div");card.className="rod-card";const title=document.createElement("strong"),name=document.createElement("span"),value=document.createElement("span"),track=document.createElement("div"),fill=document.createElement("div"),small=document.createElement("small");name.textContent="Группа "+String(i+1).padStart(2,"0");value.textContent=Math.round(v)+"%";title.append(name,value);track.className="rod-track";fill.className="rod-fill";fill.style.height=v+"%";track.append(fill);small.textContent=v<15?"условно выведена":v>85?"условно введена":"промежуточное положение";card.append(title,track,small);rods.append(card)});
+ const channels=$("indChannels");channels.replaceChildren();
+ for(let i=0;i<12;i++){let state="ДОСТОВЕРЕН",bad=false;if(fault&&[2,6].includes(i)){state="НЕТ СИГНАЛА";bad=true}else if((fault||confidence<82)&&[1,5,9].includes(i)){state="НЕСТАБИЛЕН";bad=true}const item=document.createElement("div");item.className="channel-item"+(bad?" bad":"");const label=document.createElement("span"),status=document.createElement("span");label.textContent="Канал "+String(i+1).padStart(2,"0");status.textContent=state;item.append(label,status);channels.append(item)}
+ $("indChannelNote").textContent=fault?"В модели действует событие нестабильности измерений. Часть условных каналов недоступна; данные требуют подтверждения.":"Каналы отображаются как условно достоверные по текущему состоянию модели.";
+}
 function updateReactorUI(){
  const state=unitState(),pct=Math.max(0,Math.min(100,reactor.power/1000*100));
  $("powerValue").textContent=reactor.power.toFixed(1);$("powerBar").style.width=pct+"%";$("targetPowerLabel").textContent="Задание: "+reactor.target.toFixed(1)+" МВт";
@@ -473,6 +532,7 @@ function updateReactorUI(){
  $("gridStatus").textContent=reactor.grid==="LOST"?"ПОТЕРЯНО":reactor.grid==="RESTORING"?"ВОССТАНОВЛЕНИЕ":"НОРМА";$("lightStatus").textContent=reactor.lights==="EMERGENCY"?"АВАРИЙНОЕ":"НОРМА";$("hazardStatus").textContent=reactor.hazard==="EARTHQUAKE"?"ЗЕМЛЕТРЯСЕНИЕ":reactor.hazard==="STORM"?"НЕПОГОДА":reactor.hazard==="NONE"?"НЕТ":"СОБЫТИЕ";$("infrastructureNote").textContent=reactor.eventNote||"Штатная обстановка";
  $("humToggle").textContent="♫ ГУЛ БЩУ: "+(humEnabled?"ВКЛ":"ВЫКЛ");$("humToggle").classList.toggle("sound-on",humEnabled);$("humToggleAlt").textContent=humEnabled?"♫ ВЫКЛЮЧИТЬ ГУЛ":"♫ ВКЛЮЧИТЬ ГУЛ";
  $("alarmToggle").textContent="СИГНАЛЫ: "+(alarmEnabled?"ВКЛ":"ВЫКЛ");$("alarmToggle").classList.toggle("sound-on",alarmEnabled);
+ renderIndicationsPage();
 }
 function updateReactorDiagnostics(multiplier){
  const dt=Math.max(0,Math.min(30,Number(multiplier)||0));
@@ -505,6 +565,7 @@ function updateReactorDiagnostics(multiplier){
 function advanceReactor(multiplier){
  const dt=Math.max(0,Math.min(30,Number(multiplier)||0));
  updateReactorDiagnostics(dt);
+ advanceRodModel(dt);
  reactor.powerRampRate=Number.isFinite(reactor.powerRampRate)?reactor.powerRampRate:0;
  reactor.thermalLoad=Number.isFinite(reactor.thermalLoad)?reactor.thermalLoad:Math.max(0,Math.min(1,(reactor.power||0)/1000));
  reactor.residualHeat=Number.isFinite(reactor.residualHeat)?reactor.residualHeat:0;
@@ -945,6 +1006,7 @@ $("endCallButton").addEventListener("click",()=>endPhoneCall(true));$("resetAZ5"
 
 
 
+$("openIndications").addEventListener("click",()=>{$("indicationsPage").hidden=false;renderIndicationsPage()});$("closeIndications").addEventListener("click",()=>{$("indicationsPage").hidden=true});
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("messageForm").requestSubmit()}});
 $("pause").addEventListener("click",()=>{running=!running;renderClock();addEvent(running?"Игровое время возобновлено.":"Игровое время остановлено руководителем.")});
 document.querySelectorAll(".speed").forEach(button=>button.addEventListener("click",()=>setSpeed(Number(button.dataset.speed))));
